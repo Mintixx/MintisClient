@@ -138,6 +138,7 @@ public final class MintisClientMod implements ClientModInitializer {
 		net.mintisclient.mintis.client.util.MemoryTrim.register();
 		net.mintisclient.mintis.client.devtools.SkyboxSmoke.register();
 		net.mintisclient.mintis.client.devtools.DrawerTour.register();
+		net.mintisclient.mintis.client.devtools.CiShots.register();
 		net.mintisclient.mintis.client.devtools.DrawerBench.register();
 		net.mintisclient.mintis.client.devtools.FullBrightTest.register();
 		net.mintisclient.mintis.client.devtools.TierTagTest.register();

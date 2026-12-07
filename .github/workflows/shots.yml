@@ -20,33 +20,15 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew ":1.21.11:classes" ":1.21.11:downloadAssets" -q
-          cat > /tmp/shots.sh <<'S'
+          for d in versions/1.21.11/run run; do mkdir -p $d; printf 'onboardAccessibility:false\nguiScale:2\nnarrator:0\nskipMultiplayerWarning:true\npauseOnLostFocus:false\nrenderDistance:6\n' > $d/options.txt; done
           mkdir -p shots
-          ./gradlew ":1.21.11:runClient" --args="--width 1280 --height 720" > shots/game.log 2>&1 &
-          for i in $(seq 1 90); do sleep 5; grep -q "game ready" shots/game.log && break; done
-          sleep 25
-          xdotool search --name Minecraft | tail -1 | xargs -r xdotool windowfocus || true
-          xdotool search --name Minecraft getwindowgeometry %@ > shots/window.txt 2>&1 || true
-          shot() {
-            xdotool mousemove 20 400; sleep 2; xdotool key F2; sleep 4
-            f=$(ls -t versions/1.21.11/run/screenshots/*.png run/screenshots/*.png 2>/dev/null | head -1)
-            if [ -n "$f" ]; then cp "$f" "shots/$1.png"; else import -window root "shots/$1.png"; fi
-          }
-          click() { xdotool mousemove $1 $2; sleep 1; xdotool mousedown 1; sleep 0.4; xdotool mouseup 1; sleep 6; }
-          shot 1-main-menu
-          click 500 654
-          shot 2-mod-menu
-          click 1106 81
-          shot 3-hub
-          pkill -f KnotClient || true
-          S
-          for d in versions/1.21.11/run run; do mkdir -p $d; printf 'onboardAccessibility:false\nguiScale:2\nnarrator:0\nskipMultiplayerWarning:true\n' > $d/options.txt; done
-          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" bash /tmp/shots.sh
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew ":1.21.11:runClient" --args="--width 1280 --height 720" > shots/game.log 2>&1 || true
+          find . -path "*screenshots/ci-*.png" -exec cp {} shots/ \;
       - name: Save to this branch
         if: always()
         run: |
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          [ -f shots/game.log ] && tail -c 200000 shots/game.log > /tmp/game.log && cp /tmp/game.log shots/game.log
+          [ -f shots/game.log ] && grep -E "\[ci\]|ERROR|Exception|error:|\.java:|\s+at net\.mintis|BUILD|symbol" shots/game.log | cut -c1-300 | head -300 shots/game.log > /tmp/game.log && cp /tmp/game.log shots/game.log
           git add -f shots
           git commit -qm "screenshots" && git push -q origin HEAD:ui-test
