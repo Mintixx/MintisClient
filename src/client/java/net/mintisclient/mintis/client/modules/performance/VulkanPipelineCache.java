@@ -169,13 +169,13 @@ public final class VulkanPipelineCache {
 		// Read lock: reading the cache's data may run alongside pipeline creation, just not alongside its destruction.
 		LOCK.readLock().lock();
 		try {
-			samintiscked();
+			saveLocked();
 		} finally {
 			LOCK.readLock().unlock();
 		}
 	}
 
-	private static void samintiscked() {
+	private static void saveLocked() {
 		VkDevice device = VulkanPipelineCache.device;
 		long cache = VulkanPipelineCache.cache;
 		if (!dirty || device == null || cache == 0L) {
@@ -223,7 +223,7 @@ public final class VulkanPipelineCache {
 				}
 			}
 			dirty = true;
-			samintiscked();
+			saveLocked();
 			VK10.vkDestroyPipelineCache(device, cache, null);
 			cache = 0L;
 			device = null;

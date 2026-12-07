@@ -27,7 +27,7 @@ import java.util.List;
  * light/heightmap data for chunks already loaded and rendered by this
  * client, never scans beyond render distance or through unloaded chunks.
  */
-public final class LightLemintisverlayModule extends AbstractModule implements Configurable {
+public final class LightLevelOverlayModule extends AbstractModule implements Configurable {
 
 	private static final int UNSAFE_COLOR = 0xFFFF5555;
 	private static final int SAFE_COLOR = 0xFF55FF55;
@@ -47,7 +47,7 @@ public final class LightLemintisverlayModule extends AbstractModule implements C
 	private record Cell(BlockPos pos, String label, int color) {
 	}
 
-	public LightLemintisverlayModule() {
+	public LightLevelOverlayModule() {
 		super("light-level-overlay", "Light Level Overlay",
 				"Shows block light levels on nearby surface blocks, highlighting where hostile mobs can spawn.",
 				ModuleCategory.SERVER_TOOLS, SafetyTag.CHECK_SERVER_RULES, false);

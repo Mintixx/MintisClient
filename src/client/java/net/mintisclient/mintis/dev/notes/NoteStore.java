@@ -102,7 +102,7 @@ public final class NoteStore {
 		return MintisPaths.config().resolve("world-notes.json");
 	}
 
-	private static void samintiscal() {
+	private static void saveLocal() {
 		version++;
 		try {
 			Files.createDirectories(file().getParent());
@@ -339,7 +339,7 @@ public final class NoteStore {
 		} else {
 			local().hidden.remove(note.id);
 		}
-		samintiscal();
+		saveLocal();
 	}
 
 	// ---- New notes ----
@@ -382,7 +382,7 @@ public final class NoteStore {
 					// moved here from a private / friends note: drop the old one
 					if (before.local) {
 						local().notes.removeIf(n -> n.id.equals(before.id));
-						samintiscal();
+						saveLocal();
 					} else {
 						post("/v1/notes/delete", idBody(before.id), json -> SHARED.remove(before.id), e -> { });
 					}
@@ -439,7 +439,7 @@ public final class NoteStore {
 				// Private -> shared: bring the drawing and picture along, then drop the private copy.
 				String oldId = draft.id;
 				local().notes.removeIf(n -> n.id.equals(oldId));
-				samintiscal();
+				saveLocal();
 				if (!draft.board.isEmpty()) {
 					board(saved, draft.board, false, n -> { }, error);
 				}
@@ -462,7 +462,7 @@ public final class NoteStore {
 		note.canEdit = true;
 		local().notes.removeIf(n -> n.id.equals(note.id));
 		local().notes.add(note);
-		samintiscal();
+		saveLocal();
 	}
 
 	private static JsonObject input(Note note, boolean creating) {
@@ -504,7 +504,7 @@ public final class NoteStore {
 		check.doneBy = done ? NotesMc.myName() : null;
 		check.doneAt = done ? System.currentTimeMillis() : 0;
 		if (note.local) {
-			samintiscal();
+			saveLocal();
 			return;
 		}
 		if (isServerNote(note)) {
@@ -532,7 +532,7 @@ public final class NoteStore {
 				note.board.clear();
 			}
 			note.board.addAll(strokes);
-			samintiscal();
+			saveLocal();
 			done.accept(note);
 			return;
 		}
@@ -575,7 +575,7 @@ public final class NoteStore {
 		if (note.local) {
 			note.png = png == null ? null : Base64.getEncoder().encodeToString(png);
 			note.image = png == null ? 0 : note.image + 1;
-			samintiscal();
+			saveLocal();
 			done.accept(note);
 			return;
 		}
@@ -597,7 +597,7 @@ public final class NoteStore {
 	public static void delete(Note note, Runnable done, Consumer<String> error) {
 		if (note.local) {
 			local().notes.removeIf(n -> n.id.equals(note.id));
-			samintiscal();
+			saveLocal();
 			done.run();
 			return;
 		}

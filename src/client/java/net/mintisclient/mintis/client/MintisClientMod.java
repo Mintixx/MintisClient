@@ -52,7 +52,7 @@ import net.mintisclient.mintis.client.modules.servertools.ChunkLoadProfilerModul
 import net.mintisclient.mintis.client.modules.servertools.ClientLogViewerModule;
 import net.mintisclient.mintis.client.modules.servertools.EntityCountOverlayModule;
 import net.mintisclient.mintis.client.modules.servertools.HitboxVisualizerModule;
-import net.mintisclient.mintis.client.modules.servertools.LightLemintisverlayModule;
+import net.mintisclient.mintis.client.modules.servertools.LightLevelOverlayModule;
 import net.mintisclient.mintis.client.modules.servertools.PacketTrafficMonitorModule;
 import net.mintisclient.mintis.client.modules.servertools.ParticleDebugOverlayModule;
 import net.mintisclient.mintis.client.modules.servertools.TpsTickGraphModule;
@@ -489,7 +489,7 @@ public final class MintisClientMod implements ClientModInitializer {
 		ModuleRegistry.register(new ChunkLoadProfilerModule());
 		ModuleRegistry.register(new HitboxVisualizerModule());
 		ModuleRegistry.register(new WorldBorderVisualizerModule());
-		ModuleRegistry.register(new LightLemintisverlayModule());
+		ModuleRegistry.register(new LightLevelOverlayModule());
 		ModuleRegistry.register(new TpsTickGraphModule());
 		ModuleRegistry.register(new PacketTrafficMonitorModule());
 		ModuleRegistry.register(new ParticleDebugOverlayModule());
