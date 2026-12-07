@@ -1,0 +1,22 @@
+package net.mintisclient.mintis.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
+//? if >=26.2 {
+/*import org.spongepowered.asm.mixin.gen.Accessor;
+*///?}
+
+/** The block state Sodium's renderer is meshing (for Mintis Shaders' swaying plants). */
+@Pseudo
+//? if >=26.2 {
+/*@Mixin(value = net.caffeinemc.mods.sodium.client.render.model.AbstractBlockRenderContext.class, remap = false)
+public interface MintisBlockRenderContextAccessor {
+
+	@Accessor(value = "state", remap = false)
+	net.minecraft.world.level.block.state.BlockState mintis$state();
+}
+*///?} else {
+@Mixin(targets = "net.minecraft.client.Minecraft")
+public interface MintisBlockRenderContextAccessor {
+}
+//?}

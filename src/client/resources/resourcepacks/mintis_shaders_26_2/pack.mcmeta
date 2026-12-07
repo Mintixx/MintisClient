@@ -1,0 +1,7 @@
+{
+	"pack": {
+		"description": "Mintis Shaders - turned on and configured in Mintis's Rendering modules",
+		"min_format": 88,
+		"max_format": 88
+	}
+}

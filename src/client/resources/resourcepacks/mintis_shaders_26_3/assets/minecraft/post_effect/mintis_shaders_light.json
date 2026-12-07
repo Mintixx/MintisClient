@@ -1,0 +1,132 @@
+{
+	"targets": {
+		"mintis_lit": {},
+		"mintis_clouds": {
+			"width": 1280,
+			"height": 720
+		},
+		"mintis_rays": {
+			"width": 640,
+			"height": 360
+		},
+		"mintis_lightbuf": {
+			"width": 1280,
+			"height": 720
+		}
+	},
+	"passes": [
+		{
+			"vertex_shader": "minecraft:core/screenquad",
+			"fragment_shader": "minecraft:post/mintis_clouds",
+			"inputs": [
+				{
+					"sampler_name": "InDepth",
+					"target": "minecraft:main",
+					"use_depth_buffer": true
+				},
+				{
+					"sampler_name": "Noise",
+					"location": "mintis-client:cloud_noise",
+					"width": 512,
+					"height": 512,
+					"bilinear": true
+				}
+			],
+			"output": "mintis_clouds"
+		},
+		{
+			"vertex_shader": "minecraft:core/screenquad",
+			"fragment_shader": "minecraft:post/mintis_rays",
+			"inputs": [
+				{
+					"sampler_name": "InDepth",
+					"target": "minecraft:main",
+					"use_depth_buffer": true
+				}
+			],
+			"output": "mintis_rays"
+		},
+		{
+			"vertex_shader": "minecraft:core/screenquad",
+			"fragment_shader": "minecraft:post/mintis_lightbuf",
+			"inputs": [
+				{
+					"sampler_name": "InDepth",
+					"target": "minecraft:main",
+					"use_depth_buffer": true
+				},
+				{
+					"sampler_name": "Shadow",
+					"location": "mintis-client:shadow_map",
+					"width": 2048,
+					"height": 2048,
+					"bilinear": false
+				},
+				{
+					"sampler_name": "NearShadow",
+					"location": "mintis-client:shadow_near",
+					"width": 1024,
+					"height": 1024,
+					"bilinear": false
+				}
+			],
+			"output": "mintis_lightbuf"
+		},
+		{
+			"vertex_shader": "minecraft:core/screenquad",
+			"fragment_shader": "minecraft:post/mintis_lighting",
+			"inputs": [
+				{
+					"sampler_name": "In",
+					"target": "minecraft:main"
+				},
+				{
+					"sampler_name": "InDepth",
+					"target": "minecraft:main",
+					"use_depth_buffer": true
+				},
+				{
+					"sampler_name": "Clouds",
+					"target": "mintis_clouds",
+					"bilinear": true
+				},
+				{
+					"sampler_name": "Rays",
+					"target": "mintis_rays",
+					"bilinear": true
+				},
+				{
+					"sampler_name": "LightBuf",
+					"target": "mintis_lightbuf",
+					"bilinear": false
+				}
+			],
+			"output": "mintis_lit"
+		},
+		{
+			"vertex_shader": "minecraft:core/screenquad",
+			"fragment_shader": "minecraft:post/blit",
+			"inputs": [
+				{
+					"sampler_name": "In",
+					"target": "mintis_lit"
+				}
+			],
+			"output": "minecraft:main",
+			"uniforms": {
+				"BlitConfig": [
+					{
+						"name": "ColorModulate",
+						"type": "vec4",
+						"value": [
+							1.0,
+							1.0,
+							1.0,
+							1.0
+						]
+					}
+				]
+			}
+		}
+	]
+}

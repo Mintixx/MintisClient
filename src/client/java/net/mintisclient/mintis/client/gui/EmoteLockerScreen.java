@@ -1,0 +1,282 @@
+package net.mintisclient.mintis.client.gui;
+
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.text.Text;
+import net.mintisclient.mintis.client.emotes.EmoteCatalog;
+import net.mintisclient.mintis.client.emotes.Emotes;
+import net.mintisclient.mintis.client.gui.title.MenuKit;
+import net.mintisclient.mintis.client.gui.widget.EmoteFigure;
+import net.mintisclient.mintis.client.gui.widget.EntityPreviewWidget;
+import net.mintisclient.mintis.client.gui.widget.MintisDraw;
+import net.mintisclient.mintis.client.gui.widget.MintisUi;
+import net.mintisclient.mintis.client.gui.window.MintisWindow;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Locker > Emotes: your emote wheel. Pick a slot on the wheel (1-8), then click one of your emotes to put it there -
+ * it plays on you in 3D (with its sounds) whenever you pick one. Emotes you don't own yet are shown dimmed and open
+ * their Store page. The wheel is what holding B in game offers.
+ */
+public final class EmoteLockerScreen extends MintisWindow implements net.mintisclient.mintis.client.gui.window.MenuPage {
+
+	@Override
+	public String railId() {
+		return "skins";
+	}
+
+
+	private static final int TILE = 64;
+	private static final int TILE_GAP = 8;
+
+	private record Hit(int x, int y, int w, int h, Runnable action) {
+		boolean contains(double mx, double my) {
+			return mx >= x && mx < x + w && my >= y && my < y + h;
+		}
+	}
+
+	private final List<Hit> hits = new ArrayList<>();
+	private int selectedSlot;
+	private String previewing;
+	private String status = "";
+	private double scroll;
+
+	public EmoteLockerScreen(Screen parent) {
+		super(Text.literal("Locker"), 940, 580);
+		returnTo(parent);
+		onClosed(() -> Emotes.setPreview(null));
+		net.mintisclient.mintis.client.network.StoreClient.refresh(false, null);
+		net.mintisclient.mintis.client.emotes.EmoteLibrary.prefetch(EmoteCatalog.owned());
+	}
+
+	@Override
+	protected String[] headerTabs() {
+		// kinds are the cards above the catalog (launcher layout)
+		return new String[0];
+	}
+
+	@Override
+	protected int headerTab() {
+		return CapeEquipScreen.EMOTES_TAB;
+	}
+
+	@Override
+	protected void selectHeaderTab(int index) {
+		if (index != CapeEquipScreen.EMOTES_TAB) {
+			Emotes.setPreview(null);
+			this.client.setScreen(CapeEquipScreen.open(returnScreen(), index));
+		}
+	}
+
+	private int stageX() {
+		CapeEquipScreen.frame(contentX(), contentY(), contentWidth(), contentBottom());
+		return CapeEquipScreen.stageX();
+	}
+
+	private int panelX() {
+		return CapeEquipScreen.rightX();
+	}
+
+	@Override
+	protected void layoutContent() {
+		CapeEquipScreen.frame(contentX(), contentY(), contentWidth(), contentBottom());
+		this.clearChildren();
+		addDrawableChild(new EntityPreviewWidget(stageX(), contentY(), CapeEquipScreen.SHOWCASE_WIDTH, CapeEquipScreen.stageBottom() - contentY()).spin(0f, 20f));
+	}
+
+	private void preview(String id) {
+		previewing = id;
+		Emotes.setPreview(id);
+	}
+
+	@Override
+	protected void renderContentLayer(DrawContext context, int mouseX, int mouseY, float delta) {
+		hits.clear();
+		CapeEquipScreen.frame(contentX(), contentY(), contentWidth(), contentBottom());
+		CapeEquipScreen.drawSlots(context, this.textRenderer, contentX(), contentY(), CapeEquipScreen.EMOTES_TAB, mouseX, mouseY);
+		CapeEquipScreen.drawLoadouts(context, this.textRenderer, contentX(), contentY(), contentBottom(), mouseX, mouseY);
+		CapeEquipScreen.drawArmorToggle(context, this.textRenderer, mouseX, mouseY);
+
+		int px = panelX();
+		int pw = CapeEquipScreen.rightW();
+		int y = CapeEquipScreen.rightTop();
+		MenuKit.text(context, this.textRenderer, MenuKit.small("YOUR EMOTE WHEEL"), px, y, MenuKit.TEXT_3);
+		MenuKit.text(context, this.textRenderer, MenuKit.ui("Hold B in game · pick a slot, then an emote"), px, y + 11, MenuKit.TEXT_2);
+		drawWheel(context, px + 70, y + 98, mouseX, mouseY);
+
+		// the selected slot's emote and what to do
+		String inSlot = EmoteCatalog.slot(selectedSlot);
+		int ix = px + 152;
+		MenuKit.text(context, this.textRenderer, MenuKit.small("SLOT " + (selectedSlot + 1)), ix, y + 40, MenuKit.TEXT_3);
+		MenuKit.text(context, this.textRenderer, MenuKit.fit(this.textRenderer, MenuKit.uiBold(inSlot == null ? "Empty" : EmoteCatalog.name(inSlot)), pw - 152),
+				ix, y + 52, inSlot == null ? MenuKit.TEXT_2 : MenuKit.TEXT);
+		if (inSlot != null) {
+			button(context, ix, y + 68, 96, "Clear slot", mouseX, mouseY, () -> {
+				EmoteCatalog.setSlot(selectedSlot, null);
+				status = "Slot " + (selectedSlot + 1) + " cleared";
+			});
+		}
+		button(context, ix, y + 92, 96, "Get more", mouseX, mouseY, () -> {
+			Emotes.setPreview(null);
+			net.mintisclient.mintis.client.gui.store.StoreScreen.showEmotes();
+			this.client.setScreen(new net.mintisclient.mintis.client.gui.store.StoreScreen(this));
+		});
+		MenuKit.text(context, this.textRenderer, MenuKit.fit(this.textRenderer, MenuKit.ui(status), pw - 152), ix, y + 122, MenuKit.TEXT_2);
+
+		// your emotes, then the ones to get
+		int gy = y + 188;
+		MenuKit.text(context, this.textRenderer, MenuKit.small("EMOTES"), px, gy - 14, MenuKit.TEXT_3);
+		int columns = Math.max(1, (pw + TILE_GAP) / (TILE + TILE_GAP));
+		List<EmoteCatalog.EmoteType> all = new ArrayList<>();
+		for (var t : EmoteCatalog.catalog()) {
+			if (EmoteCatalog.owns(t.id())) {
+				all.add(t);
+			}
+		}
+		for (var t : EmoteCatalog.catalog()) {
+			if (!EmoteCatalog.owns(t.id()) && t.inStore()) {
+				all.add(t);
+			}
+		}
+		int rows = (all.size() + columns - 1) / columns;
+		int visibleH = contentBottom() - gy;
+		int maxScroll = Math.max(0, rows * (TILE + 14 + TILE_GAP) - visibleH);
+		scroll = Math.max(0, Math.min(scroll, maxScroll));
+		context.enableScissor(px, gy, px + pw, contentBottom());
+		for (int i = 0; i < all.size(); i++) {
+			var t = all.get(i);
+			int tx = px + (i % columns) * (TILE + TILE_GAP);
+			int ty = gy + (i / columns) * (TILE + 14 + TILE_GAP) - (int) scroll;
+			if (ty + TILE + 14 < gy || ty > contentBottom()) {
+				continue;
+			}
+			drawTile(context, t, tx, ty, mouseX, mouseY, gy);
+		}
+		context.disableScissor();
+		if (all.isEmpty()) {
+			MenuKit.text(context, this.textRenderer, MenuKit.ui("No emotes yet - get some in the Store."), px, gy + 4, MenuKit.TEXT_2);
+		}
+	}
+
+	private void drawWheel(DrawContext context, int cx, int cy, int mouseX, int mouseY) {
+		float inner = 22f;
+		float outer = 62f;
+		float sweep = 360f / EmoteCatalog.SLOTS;
+		int accent = MenuKit.accent();
+		double dx = mouseX - cx;
+		double dy = mouseY - cy;
+		double dist = Math.sqrt(dx * dx + dy * dy);
+		int hover = -1;
+		if (dist > inner && dist < outer + 4) {
+			double deg = (Math.toDegrees(Math.atan2(dx, -dy)) + 360 + sweep / 2) % 360;
+			hover = (int) (deg / sweep);
+		}
+		for (int i = 0; i < EmoteCatalog.SLOTS; i++) {
+			// glass segments; the picked slot in the accent (its text turns dark/light to stay readable)
+			int fill = i == selectedSlot ? accent : i == hover ? 0x38FFFFFF : 0x1CFFFFFF;
+			MintisDraw.strokeArc(context, cx, cy, (inner + outer) / 2f, outer - inner, i * sweep - sweep / 2f + 1.5f, sweep - 3f, fill);
+			double a = Math.toRadians(i * sweep - 90);
+			int lx = Math.round(cx + (float) Math.cos(a) * (inner + outer) / 2f);
+			int ly = Math.round(cy + (float) Math.sin(a) * (inner + outer) / 2f);
+			String id = EmoteCatalog.slot(i);
+			String label = id == null ? String.valueOf(i + 1) : shortName(EmoteCatalog.name(id));
+			int w = this.textRenderer.getWidth(label);
+			int labelColor = i == selectedSlot ? MenuKit.onAccent() : id == null ? 0x80FFFFFF : 0xFFFFFFFF;
+			MenuKit.text(context, this.textRenderer, MenuKit.uiBold(label), lx - MenuKit.width(this.textRenderer, MenuKit.uiBold(label)) / 2, ly - 4, labelColor);
+		}
+		MintisDraw.fillCircle(context, (float) cx, cy, inner - 3f, 0x33000000);
+		net.minecraft.text.Text key = MenuKit.uiBold("B");
+		MenuKit.text(context, this.textRenderer, key, cx - MenuKit.width(this.textRenderer, key) / 2, cy - 4, 0xFFFFFFFF);
+		for (int i = 0; i < EmoteCatalog.SLOTS; i++) {
+			int slot = i;
+			double a = Math.toRadians(i * sweep - 90);
+			int hx = Math.round(cx + (float) Math.cos(a) * (inner + outer) / 2f) - 16;
+			int hy = Math.round(cy + (float) Math.sin(a) * (inner + outer) / 2f) - 12;
+			hits.add(new Hit(hx, hy, 32, 24, () -> {
+				selectedSlot = slot;
+				String id = EmoteCatalog.slot(slot);
+				if (id != null) {
+					preview(id);
+				}
+			}));
+		}
+	}
+
+	private static String shortName(String name) {
+		return name.length() <= 7 ? name : name.substring(0, 6) + "…";
+	}
+
+	private void drawTile(DrawContext context, EmoteCatalog.EmoteType t, int x, int y, int mouseX, int mouseY, int clipTop) {
+		boolean owned = EmoteCatalog.owns(t.id());
+		boolean hovered = mouseX >= x && mouseX < x + TILE && mouseY >= y && mouseY < y + TILE + 14 && mouseY >= clipTop;
+		boolean active = t.id().equals(previewing);
+		int slot = EmoteCatalog.slotOf(t.id());
+		MintisDraw.fillRounded(context, x, y, TILE, TILE, 10, active ? 0x2EFFFFFF : hovered ? 0x22FFFFFF : 0x12FFFFFF);
+		if (active) {
+			MintisDraw.strokeRounded(context, x, y, TILE, TILE, 10, MenuKit.accent());
+		}
+		EmoteFigure.draw(context, t, t.id(), x + TILE / 2f, y + TILE - 5, (TILE - 12) / 34f, owned ? t.accent() : 0xFF55555F);
+		if (slot >= 0 && owned) {
+			MintisDraw.fillRounded(context, x + 4, y + 4, 13, 13, 6.5f, MenuKit.accent());
+			net.minecraft.text.Text n = MenuKit.uiBold(String.valueOf(slot + 1));
+			MenuKit.text(context, this.textRenderer, n, x + 4 + (13 - MenuKit.width(this.textRenderer, n)) / 2, y + 7, MenuKit.onAccent());
+		}
+		if (!owned) {
+			MintisDraw.fillRounded(context, x, y, TILE, TILE, 8, 0x66000000);
+			context.drawTextWithShadow(this.textRenderer, "Store", x + TILE - 4 - this.textRenderer.getWidth("Store"), y + 4, 0xFFFFD24A);
+		}
+		String name = MenuKit.fit(this.textRenderer, MenuKit.ui(t.name()), TILE).getString();
+		context.drawTextWithShadow(this.textRenderer, name, x + (TILE - this.textRenderer.getWidth(name)) / 2, y + TILE + 3,
+				owned ? 0xFFE8E8F0 : 0xFF8A8A95);
+		int top = Math.max(y, clipTop);
+		hits.add(new Hit(x, top, TILE, Math.max(0, y + TILE + 14 - top), () -> {
+			if (!owned) {
+				Emotes.setPreview(null);
+				this.client.setScreen(new net.mintisclient.mintis.client.gui.store.EmoteDetailScreen(this, t));
+				return;
+			}
+			preview(t.id());
+			EmoteCatalog.setSlot(selectedSlot, t.id());
+			status = t.name() + " is on slot " + (selectedSlot + 1);
+		}));
+	}
+
+	private void button(DrawContext context, int x, int y, int w, String label, int mouseX, int mouseY, Runnable action) {
+		boolean hovered = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 18;
+		MintisDraw.fillRounded(context, x, y, w, 18, 9, hovered ? 0x2EFFFFFF : 0x16FFFFFF);
+		MenuKit.text(context, this.textRenderer, MenuKit.ui(label), x + (w - this.textRenderer.getWidth(MenuKit.ui(label))) / 2, y + 5,
+				hovered ? MenuKit.TEXT : MenuKit.TEXT_2);
+		hits.add(new Hit(x, y, w, 18, action));
+	}
+
+	@Override
+	public boolean mouseClicked(Click click, boolean doubled) {
+		if (CapeEquipScreen.loadoutClick(click.x(), click.y(), click.button(), contentX(), contentY(), contentBottom())) {
+			return true;
+		}
+		int slot = CapeEquipScreen.slotAt((int) click.x(), (int) click.y(), contentX(), contentY());
+		if (slot >= 0) {
+			selectHeaderTab(slot);
+			return true;
+		}
+		for (Hit hit : List.copyOf(hits)) {
+			if (hit.contains(click.x(), click.y())) {
+				hit.action().run();
+				return true;
+			}
+		}
+		return super.mouseClicked(click, doubled);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+		if (mouseX >= panelX()) {
+			scroll -= vertical * 24;
+			return true;
+		}
+		return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
+	}
+}

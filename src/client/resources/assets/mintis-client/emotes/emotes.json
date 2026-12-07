@@ -1,0 +1,32 @@
+{
+ "emotes": [
+  {
+   "id": "wave",
+   "name": "Wave"
+  },
+  {
+   "id": "cheer",
+   "name": "Cheer"
+  },
+  {
+   "id": "shrug",
+   "name": "Shrug"
+  },
+  {
+   "id": "bow",
+   "name": "Bow"
+  },
+  {
+   "id": "heart",
+   "name": "Heart"
+  },
+  {
+   "id": "facepalm",
+   "name": "Facepalm"
+  },
+  {
+   "id": "backflip",
+   "name": "Backflip"
+  }
+ ]
+}

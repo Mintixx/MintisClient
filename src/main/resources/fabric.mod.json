@@ -1,0 +1,43 @@
+{
+	"schemaVersion": 1,
+	"id": "mintis-client",
+	"version": "${version}",
+	"name": "Mintis Client",
+	"description": "Mintis Client - HUD, PvP, visuals and performance mods in one clean menu.",
+	"authors": [
+		"Mintis Client"
+	],
+	"contributors": [
+		"Based on Velo Client by Velo Client Contributors (MIT)"
+	],
+	"icon": "assets/mintis-client/icon.png",
+	"license": "MIT",
+	"environment": "client",
+	"mixins": [
+		"mintis-client.client.mixins.json",
+		"mintis-client.client.optional.mixins.json",
+		"mintis-client.features.mixins.json",
+		"mintis-client.preview.mixins.json",
+		"mintis-client.devbuild.mixins.json"${dev_mixins}
+	],
+	"entrypoints": {
+		"voicechat": [
+			"net.mintisclient.mintis.devbuild.rewind.RewindVoicePlugin"
+		],
+		"main": [
+			"net.mintisclient.mintis.MintisClient"
+		],
+		"client": [
+			"net.mintisclient.mintis.client.MintisClientMod"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.3",
+		"fabric-api": "*",
+		"minecraft": "${minecraft_dependency}",
+		"java": ">=${java_version}"
+	},
+	"suggests": {
+		"waveycapes": "*"
+	}
+}

@@ -1,0 +1,104 @@
+package net.mintisclient.mintis.client.gui.servers;
+
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ClickableWidget;
+import net.mintisclient.mintis.client.gui.MintisScreens;
+
+import java.util.List;
+
+/**
+ * Hooks the Mintis look into vanilla's multiplayer screen and the screens around it, right after vanilla built them
+ * (Fabric's AFTER_INIT): the server list is swapped for {@link MintisServerList} (vanilla's stays alive, unseen, for its
+ * logic), and the buttons / text boxes of the multiplayer, add / edit server, direct connect, world and confirmation
+ * screens get {@link MintisSkin}. Off in Settings > Mintis screens.
+ */
+public final class MintisServers {
+
+	private static final boolean ESSENTIAL = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("essential");
+
+	private MintisServers() {
+	}
+
+	public static void afterInit(MinecraftClient client, Screen screen) {
+		try {
+			// Essential puts its own entries (friends' worlds, favourites) into vanilla's list: with it, that list stays
+			if (ServerCompat.isServerScreen(screen) && MintisScreens.servers() && !ESSENTIAL) {
+				installList(screen);
+				MintisSkin.skin(screen);
+				return;
+			}
+			if (isWorldScreen(screen) && MintisScreens.worlds()) {
+				//? if >=1.21.10 {
+				MintisWorldList.install(screen, widgets(screen));
+				//?}
+				MintisSkin.skin(screen);
+				return;
+			}
+			if (MintisScreens.dialogs() && isDialog(screen)) {
+				MintisSkin.skin(screen);
+			}
+		} catch (RuntimeException | LinkageError e) {
+			net.mintisclient.mintis.MintisClient.LOGGER.warn("Mintis server list couldn't hook into {} - vanilla's stays", screen.getClass().getName(), e);
+		}
+	}
+
+	private static void installList(Screen screen) {
+		// this runs again after a dialog or a resize: vanilla keeps its widgets then, so ours is still there
+		for (var child : screen.children()) {
+			if (child instanceof MintisServerList ours && !screen.children().contains(ServerCompat.vanillaList(screen))) {
+				ours.reselect();
+				return;
+			}
+		}
+		ClickableWidget vanilla = ServerCompat.vanillaList(screen);
+		if (vanilla == null) {
+			return;
+		}
+		if (ServerPrefs.takePartnerAdd()) {
+			ServerCompat.addToList(screen, "LuckySMP", "luckysmp.net");
+		}
+		List<ClickableWidget> widgets = widgets(screen);
+		widgets.remove(vanilla);
+		// first in the draw order: its background goes under the buttons
+		widgets.removeIf(w -> w instanceof MintisServerList);
+		widgets.add(0, new MintisServerList(screen, vanilla, 0, vanilla.getY(), screen.width, vanilla.getHeight()));
+	}
+
+	@SuppressWarnings("unchecked")
+	private static List<ClickableWidget> widgets(Screen screen) {
+		//? if <26.1 {
+		return net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen);
+		//?} else {
+		/*return (List<ClickableWidget>) (List<?>) net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen);
+		*///?}
+	}
+
+	private static boolean isWorldScreen(Screen screen) {
+		//? if <26.1 {
+		return screen instanceof net.minecraft.client.gui.screen.world.SelectWorldScreen;
+		//?} else {
+		/*return screen instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+		*///?}
+	}
+
+	private static boolean isDialog(Screen screen) {
+		//? if <26.1 {
+		return screen instanceof net.minecraft.client.gui.screen.multiplayer.AddServerScreen
+				|| screen instanceof net.minecraft.client.gui.screen.multiplayer.DirectConnectScreen
+				|| screen instanceof net.minecraft.client.gui.screen.ConfirmScreen
+				|| screen instanceof net.minecraft.client.gui.screen.world.EditWorldScreen
+				|| screen instanceof net.minecraft.client.gui.screen.world.CreateWorldScreen
+				|| screen instanceof net.minecraft.client.gui.screen.world.SelectWorldScreen
+				|| screen instanceof net.minecraft.client.gui.screen.world.BackupPromptScreen;
+		//?} else {
+		/*return screen instanceof net.minecraft.client.gui.screens.ManageServerScreen
+				|| screen instanceof net.minecraft.client.gui.screens.DirectJoinServerScreen
+				|| screen instanceof net.minecraft.client.gui.screens.ConfirmScreen
+				|| screen instanceof net.minecraft.client.gui.screens.worldselection.EditWorldScreen
+				|| screen instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen
+				|| screen instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen
+				|| screen instanceof net.minecraft.client.gui.screens.BackupConfirmScreen;
+		*///?}
+	}
+}

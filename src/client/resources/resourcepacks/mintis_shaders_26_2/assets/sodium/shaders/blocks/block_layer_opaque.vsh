@@ -1,0 +1,104 @@
+#version 330 core
+
+#moj_import <sodium:globals.glsl>
+#moj_import <sodium:fog.glsl>
+#moj_import <sodium:chunk_vertex.glsl>
+#define MINTIS_VERTEX
+#moj_import <minecraft:mintis_lib.glsl>
+
+out vec4 v_Color;
+out vec2 v_TexCoord;
+
+#ifdef USE_FOG
+out vec2 v_FragDistance;
+out float fadeFactor;
+#endif
+
+out vec3 v_MintisPos;
+out vec2 v_MintisLight;
+out float v_MintisWater;
+out vec4 v_MintisTint;
+out float v_MintisLava;
+out float v_MintisEmissive;
+out vec2 v_MintisFlow;
+
+uniform isamplerBuffer u_SectionTimeInfo;
+
+#ifdef VULKAN
+layout(push_constant) uniform PC {
+    vec3 u_RegionOffset;
+    int u_CurrentTime;
+    uint u_RegionID;
+};
+#else
+uniform vec3 u_RegionOffset;
+uniform int u_CurrentTime;
+uniform uint u_RegionID;
+#endif
+
+uniform sampler2D u_LightTex; // The light map texture sampler
+
+uvec3 _get_relative_chunk_coord(uint pos) {
+    // Packing scheme is defined by LocalSectionIndex
+    return uvec3(pos) >> uvec3(5u, 0u, 2u) & uvec3(7u, 3u, 7u);
+}
+
+vec3 _get_draw_translation(uint pos) {
+    return _get_relative_chunk_coord(pos) * vec3(16.0);
+}
+
+void main() {
+    _vert_init();
+
+    // Transform the chunk-local vertex position into world model space
+    vec3 translation = u_RegionOffset + _get_draw_translation(_draw_id);
+    vec3 position = _vert_position + translation;
+
+    // Sway code in the colour's alpha (255 = rigid): decode, then back to opaque.
+    int mintisCode = int(255.0 - floor(_vert_color.a * 255.0 + 0.5));
+    v_MintisLava = mintisCode == 6 ? 1.0 : 0.0;
+    // material: 1 light source, 2 powered redstone, 3 glass
+    v_MintisEmissive = mintisCode >= 7 && mintisCode <= 9 ? float(mintisCode - 6) : 0.0;
+    // 16..31: flowing water, direction (mintisCode - 16) / 16 of a turn
+    bool mintisFlowing = mintisCode >= 16 && mintisCode <= 31;
+    float flowAngle = float(mintisCode - 16) / 16.0 * 6.2831853;
+    v_MintisFlow = mintisFlowing ? vec2(cos(flowAngle), sin(flowAngle)) : vec2(0.0);
+    if ((mintisCode >= 5 && mintisCode <= 9) || mintisFlowing) {
+        _vert_color.a = 1.0;
+    }
+    if (mintisCode >= 2 && mintisCode <= 4) {
+        _vert_color.a = 1.0;
+        if (mintis_on()) {
+            position += mintis_sway(position, mintisCode);
+        }
+    }
+
+    v_MintisWater = 0.0;
+    if (mintis_on() && mintis_flag(MINTIS_WATER) && (mintisCode == 5 || mintisFlowing || mintis_water_tint(_vert_color.rgb))) {
+        v_MintisWater = 1.0;
+        if (!mintisFlowing) {
+            position.y += mintis_water_offset(position, _vert_position.y); // still water only: flowing surfaces tore apart
+        }
+    }
+
+#ifdef USE_FOG
+    v_FragDistance = getFragDistance(position);
+
+    int chunkId = int(_draw_id);
+    int chunkFade = texelFetch(u_SectionTimeInfo, int((u_RegionID * 256u) + uint(chunkId))).r;
+    int fadeTime = u_CurrentTime - chunkFade;
+    float elapsed = float(fadeTime);
+    float fade = clamp(float(u_CurrentTime - chunkFade) * u_FadePeriodInv, 0.0, 1.0);
+    fadeFactor = (chunkFade < 0) ? 1.0 : fade;
+#endif
+
+    // Transform the vertex position into model-view-projection space
+    gl_Position = u_ProjectionMatrix * u_ModelViewMatrix * vec4(position, 1.0);
+
+    // Add the light color to the vertex color, and pass the texture coordinates to the fragment shader
+    v_Color = _vert_color * texture(u_LightTex, _vert_tex_light_coord);
+    v_TexCoord = (_vert_tex_diffuse_coord_bias * u_TexCoordShrink) + _vert_tex_diffuse_coord; // FMA for precision
+    v_MintisPos = position;
+    v_MintisLight = clamp(_vert_tex_light_coord * (256.0 / 240.0), 0.0, 1.0);
+    v_MintisTint = _vert_color;
+}

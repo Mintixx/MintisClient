@@ -1,0 +1,134 @@
+package net.mintisclient.mintis.client.mixin;
+
+import org.objectweb.asm.tree.ClassNode;
+import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
+import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Skips the Vulkan-only mixins on game versions without a Vulkan renderer (before 26.2), so the
+ * shared mixin list stays the same for every version without logging "target not found" there.
+ * 26.3 moved the renderer to {@code com.mojang.renderpearl}; the Vulkan mixins have a 26.3 branch
+ * each. {@code ONLY_26_2} lists the dev-only probes that don't (barrier probes, surface timing).
+ *
+ * <p>Also skips the vanilla-terrain mixins when Sodium is installed (it always is with the Mintis
+ * launcher): Sodium replaces vanilla's chunk renderer, so those hooks would never run - and
+ * {@code ChunkSlicePrepMixin} collided with Sodium's own wrap of {@code prepareChunkRenders}, which
+ * logged an InvalidInjectionException on every launch.
+ */
+public final class MintisMixinPlugin implements IMixinConfigPlugin {
+
+	private static final Set<String> ONLY_26_2 = Set.of("VulkanBarrierProbeMixin", "VulkanPassBarrierMixin", "VulkanSurfaceProfileMixin",
+			"VulkanThreadedSubmitMixin", "VulkanFramesInFlightMixin", "VulkanFencePollMixin", "TurboStagedPoolMixin", "VulkanTexelViewCacheMixin", "VulkanTexelViewBufferMixin", "VulkanThreadedQueueMixin", "VulkanThreadedSubmissionMixin", "VulkanThreadedSurfaceMixin", "VulkanThreadedFrameMixin", "VulkanOutlineSkipMixin", "VulkanGuiDrawProfileMixin", "TurboSkyDeferMixin", "TurboSkyPipelineMixin",
+			"TurboGlyphBulkMixin", "TurboGlyphFormatAccessor", "TurboGlyphInfoAccessor");
+	/** Patch vanilla's own terrain path, which Sodium replaces wholesale. */
+	private static final Set<String> VANILLA_TERRAIN = Set.of("ChunkSlicePrepMixin", "SectionMeshSlotsMixin", "UberBufferSlotsMixin");
+
+	/** Mintis Turbo mixins with a 1.21.11 branch (2026-11-24): allowed there like on the Vulkan-era versions. */
+	private static final Set<String> PORTED_1_21_11 = Set.of("TurboSodiumCacheCleanupMixin",
+			"TurboSodiumRegionUpdateMixin", "TurboSodiumSpriteMarksMixin", "TurboSodiumFlatMovingMixin", "TurboFarmItemTickMixin",
+			"TurboFarmLightMixin", "TurboFarmMovingMixin", "TurboPacketHandleInvoker", "TurboPacketPacingMixin", "TurboPacketLightPacingMixin",
+			"TurboFontPrepareMixin", "TurboFontReloadMixin", "TurboEntityNameMemoMixin", "TurboEntityNameTagMixin",
+			"TurboHudStateAccessor", "TurboHudWholeMixin", "TurboHudCanvasMixin", "TurboHudVignetteMixin", "TurboSodiumParticleCullMixin",
+			"TurboSodiumParticleWriteMixin", "TurboEntityDisplayCullMixin", "TurboEntityVisFieldsMixin", "TurboEntityVisibilityMixin");
+
+	private boolean hasVulkan;
+	private boolean renderPearl;
+	private boolean sodium;
+	private boolean mc1211;
+
+	@Override
+	public void onLoad(String mixinPackage) {
+		ClassLoader loader = MintisMixinPlugin.class.getClassLoader();
+		renderPearl = loader.getResource("com/mojang/renderpearl/backend/vulkan/VulkanDevice.class") != null;
+		hasVulkan = renderPearl || loader.getResource("com/mojang/blaze3d/vulkan/VulkanDevice.class") != null;
+		sodium = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("sodium");
+		mc1211 = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft")
+				.map(m -> m.getMetadata().getVersion().getFriendlyString().equals("1.21.11")).orElse(false);
+	}
+
+	@Override
+	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+		String simpleName = mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1);
+		// the Turbo rules below read "Vulkan era" - a mixin ported to 1.21.11 counts as that there
+		boolean hasVulkan = this.hasVulkan || mc1211 && PORTED_1_21_11.contains(simpleName);
+		if (sodium && VANILLA_TERRAIN.contains(simpleName)) {
+			return false;
+		}
+		// Instant Play's hidden window: VulkanMod replaces the window code it hooks (an @Overwrite), and Mixin then refuses
+		// the hook - the game didn't start at all for VulkanMod players (MINTIS-211, 11 crashes). Without it the game just
+		// isn't kept hidden.
+		if ((simpleName.equals("ParkedWindowMixin") || simpleName.equals("ParkedShowWindowMixin"))
+				&& net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("vulkanmod")) {
+			return false;
+		}
+		if (renderPearl && ONLY_26_2.contains(simpleName)) {
+			return false;
+		}
+		// GPU cosmetics: the Vulkan-era renderers (26.2 and 26.3) only.
+		if (simpleName.startsWith("GpuCosmetics") && !hasVulkan) {
+			return false;
+		}
+		// Mintis Shaders: the Vulkan versions (26.2 and 26.3).
+		if ((simpleName.startsWith("MintisShaders") || simpleName.startsWith("MintisShadow") || simpleName.startsWith("MintisSodium")
+				|| simpleName.startsWith("MintisFoliage") || simpleName.startsWith("MintisBlockRender") || simpleName.startsWith("MintisFluid"))
+				&& !hasVulkan) {
+			return false;
+		}
+		// The shadow pass lives in Sodium's renderer.
+		if ((simpleName.startsWith("MintisShadow") || simpleName.startsWith("MintisSodium") || simpleName.startsWith("MintisFoliage")
+				|| simpleName.startsWith("MintisBlockRender") || simpleName.startsWith("MintisFluid")) && !sodium) {
+			return false;
+		}
+		// Mintis Turbo culling that reads Sodium's section tree: Vulkan-era versions with Sodium only.
+		if (simpleName.startsWith("TurboSodium") && !(sodium && hasVulkan)) {
+			return false;
+		}
+		if (simpleName.startsWith("TurboFarm") && !hasVulkan) {
+			return false;
+		}
+		if (simpleName.startsWith("TurboPacket") && !hasVulkan) {
+			return false;
+		}
+		if (simpleName.startsWith("TurboEntity") && !hasVulkan) {
+			return false;
+		}
+		if (simpleName.startsWith("TurboSky") && !hasVulkan) {
+			return false;
+		}
+		if (simpleName.startsWith("SkyboxFrame") && !hasVulkan) {
+			return false;
+		}
+		if (simpleName.startsWith("TurboFont") && !hasVulkan) {
+			return false;
+		}
+		if (simpleName.startsWith("TurboHud") && !hasVulkan) {
+			return false;
+		}
+		return hasVulkan || !mixinClassName.contains(".Vulkan");
+	}
+
+	@Override
+	public String getRefMapperConfig() {
+		return null;
+	}
+
+	@Override
+	public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {
+	}
+
+	@Override
+	public List<String> getMixins() {
+		return null;
+	}
+
+	@Override
+	public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+	}
+
+	@Override
+	public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+	}
+}

@@ -1,0 +1,26 @@
+{
+    "targets": {},
+    "passes": [
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "mintis-client:post/mintis_skybox_direct_spirv",
+            "inputs": [
+                {
+                    "sampler_name": "Sky",
+                    "location": "mintis-client:skybox",
+                    "width": 4096,
+                    "height": 2048,
+                    "bilinear": true
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "mintis-client:skybox_params",
+                    "width": 12,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "minecraft:main"
+        }
+    ]
+}

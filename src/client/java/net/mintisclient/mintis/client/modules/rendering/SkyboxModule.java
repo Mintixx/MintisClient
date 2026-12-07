@@ -1,0 +1,820 @@
+package net.mintisclient.mintis.client.modules.rendering;
+
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.PostEffectProcessor;
+import net.minecraft.client.render.DefaultFramebufferSet;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.util.Identifier;
+import net.mintisclient.mintis.MintisClient;
+import net.mintisclient.mintis.module.AbstractModule;
+import net.mintisclient.mintis.module.ConfigField;
+import net.mintisclient.mintis.module.Configurable;
+import net.mintisclient.mintis.module.ModuleCategory;
+import net.mintisclient.mintis.module.SafetyTag;
+
+import java.awt.image.BufferedImage;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Custom Skybox: a panorama replaces the sky - a few built-in presets, or any picture you import (a 2:1 panorama or a
+ * 4:3 cube-map cross; both are turned into a 4096x2048 panorama and kept in .mintis-client/skyboxes). It's a screen pass
+ * right after the world, before the hand (the depth buffer is cleared for the hand): every pixel nothing was drawn on is
+ * the sky, so terrain, clouds, water and entities stay in front at any render distance. The camera axes and settings
+ * reach the shader through a 12x1 texture rewritten each frame (post effects can't change uniforms after loading).
+ *
+ * <p>26.2+ for now (SkyboxFrameMixin hooks the level render there). Fails safe: a render error turns it off for the
+ * session.
+ */
+public final class SkyboxModule extends AbstractModule implements Configurable {
+
+	//? if >=26.3 {
+	/*private static final Identifier EFFECT = Identifier.of("mintis-client", "skybox_spirv");
+	private static final Identifier DIRECT = Identifier.of("mintis-client", "skybox_direct_spirv");
+	*///?} else {
+	private static final Identifier EFFECT = Identifier.of("mintis-client", "skybox");
+	private static final Identifier DIRECT = Identifier.of("mintis-client", "skybox_direct");
+	//?}
+	private static final Identifier SKY_ID = Identifier.of("mintis-client", "textures/effect/skybox.png");
+	private static final Identifier PARAMS_ID = Identifier.of("mintis-client", "textures/effect/skybox_params.png");
+	private static final int W = 4096;
+	private static final int H = 2048;
+	/** Built in: name -> file under assets/mintis-client/textures/skybox. */
+	private static final Map<String, String> PRESETS = new LinkedHashMap<>();
+	/** How many stars the shader draws over each preset (file -> 0..1); imported pictures get none (they bring their own). */
+	private static final Map<String, Double> STARS = new java.util.HashMap<>();
+
+	static {
+		PRESETS.put("Starry Night", "starry_night");
+		PRESETS.put("Deep Space", "deep_space");
+		PRESETS.put("Mintis Nebula", "mintis_nebula");
+		PRESETS.put("Aurora", "aurora");
+		PRESETS.put("Crimson Dusk", "crimson_dusk");
+		PRESETS.put("Sunset Glow", "sunset_glow");
+		PRESETS.put("Cotton Candy", "cotton_candy");
+		PRESETS.put("Pastel Day", "pastel_day");
+		STARS.put("starry_night", 1.0);
+		STARS.put("deep_space", 1.0);
+		STARS.put("mintis_nebula", 0.8);
+		STARS.put("aurora", 0.85);
+		STARS.put("crimson_dusk", 0.55);
+		STARS.put("sunset_glow", 0.2);
+		STARS.put("cotton_candy", 0.25);
+	}
+
+	//? if <26.1 {
+	//? if <1.21.2 {
+	/*private static final Object POOL = null;
+	*///?} else {
+	private static final net.minecraft.client.util.memory.ObjectPool POOL = new net.minecraft.client.util.memory.ObjectPool(3);
+	//?}
+	//?} else {
+	/*private static final com.mojang.blaze3d.resource.CrossFrameResourcePool POOL = new com.mojang.blaze3d.resource.CrossFrameResourcePool(3);
+	*///?}
+
+	private static SkyboxModule instance;
+	private static PostEffectProcessor processor;
+	private static NativeImageBackedTexture skyTexture;
+	private static NativeImageBackedTexture paramsTexture;
+	private static volatile boolean broken;
+	/** A decoded panorama (ARGB, W x H) waiting to be uploaded on the render thread. */
+	private static volatile int[] pending;
+	private static String loadedSky;
+	private static volatile String importStatus = "";
+
+	private String sky = "Starry Night";
+	private double opacity = 1.0;
+	private double rotation = 0;
+	private double spin = 0;
+	private boolean keepSunMoon = true;
+	private boolean darkerAtNight = true;
+	private boolean overworldOnly = true;
+	private double brightness = 1.0;
+	private double stars = 1.0;
+
+	public SkyboxModule() {
+		super("custom-skybox", "Custom Skybox", "Replace the sky with a panorama: built-in presets or any picture you import. Terrain, clouds and water stay in front.",
+				ModuleCategory.RENDERING, SafetyTag.ALWAYS_SAFE, false);
+		instance = this;
+		//? if >=26.2 {
+		/*// Drawn before the world: right after vanilla's sky, at the start of the main pass. Terrain, clouds, water, entities,
+		// text (Lyrics) and particles are all drawn over it afterwards - no depth test needed, so nothing can end up behind
+		// the sky (clouds did with Fabulous, where they never reach the main depth buffer), and at full opacity it's one
+		// pass straight into the frame instead of a full-screen copy there and back.
+		net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.START_MAIN.register(context -> {
+			earlyRan = true;
+			SkyboxModule m = instance;
+			if (m != null && m.isEnabled() && !broken) {
+				if (m.opacity >= 0.999 && farCapable()) {
+					m.applyMode(MODE_FAR);   // drawn after the solid world, only where it shows (drawFar)
+				} else {
+					m.apply(m.opacity >= 0.999);
+				}
+			}
+		});
+		*///?} else if >=1.21.10 {
+		// 1.21.10 / 1.21.11: Fabric's world render event at the start of the main pass - same spot, same direct pass
+		net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.START_MAIN.register(context -> {
+			earlyRan = true;
+			SkyboxModule m = instance;
+			if (m != null && m.isEnabled() && !broken) {
+				if (m.opacity >= 0.999 && farCapable()) {
+					m.applyMode(MODE_FAR);   // drawn after the solid world, only where it shows (drawFar)
+				} else {
+					m.apply(m.opacity >= 0.999);
+				}
+			}
+		});
+		// 1.21.11: the far-plane sky right before anything translucent (water, clouds) - after terrain and entities
+		//? if <26.1 {
+		net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.BEFORE_TRANSLUCENT.register(context -> drawFar());
+		//?}
+		//?}
+	}
+
+	/**
+	 * True when the skybox covers the whole sky this frame (on, full opacity, right dimension): vanilla's sky pass is then
+	 * skipped (TurboSkyDeferMixin) - it was drawn and then painted over completely, every frame (owner 2026-11-28:
+	 * "mit Skybox fast 200 FPS weniger"). The sun / moon angle is captured in vanilla's extract step, which still runs.
+	 */
+	public static boolean replacesSky() {
+		SkyboxModule m = instance;
+		return m != null && m.isEnabled() && !broken && m.opacity >= 0.999 && (!m.overworldOnly || MintisShadersModule.dimension() == 0);
+	}
+
+	/** The early pass (start of the main pass) ran this frame - the after-the-world fallback then skips. */
+	private static boolean earlyRan;
+
+	/**
+	 * After the whole world (SkyboxFrameMixin): only when the early pass didn't run this frame (a renderer that skips the
+	 * Fabric terrain events), so there's always a sky.
+	 */
+	public static void afterLevel() {
+		if (farReady) {
+			// prepared for the far-plane draw, but the hook after the solid world didn't run: the depth-tested pass instead
+			farReady = false;
+			earlyRan = false;
+			applyIfActive();
+			return;
+		}
+		if (earlyRan) {
+			earlyRan = false;
+			return;
+		}
+		applyIfActive();
+	}
+
+	// ---- Far-plane sky (26.2 Vulkan, 2026-11-28, owner: "mit Skybox 200 FPS weniger - Texture Packs haben das nicht") ----
+	// The direct pass painted all 3.5 million pixels of a 1440p frame with the sky shader before the world, and terrain then
+	// covered most of them (bench at 2560x1400: 819 -> 690 FPS). Like a resource-pack sky (drawn in the sky pass, covered for
+	// free), it now runs after the solid world inside the main pass: one full-screen triangle on the far plane with a depth
+	// test, so the GPU only shades pixels nothing was drawn on. Water, clouds and particles still blend over it.
+
+	private static final int MODE_EFFECT = 0;
+	private static final int MODE_DIRECT = 1;
+	private static final int MODE_FAR = 2;
+	/** Textures and parameters are ready for {@link #drawFar} this frame. */
+	private static boolean farReady;
+	private static boolean farLogged;
+
+	private static void logFar() {
+		if (!farLogged) {
+			farLogged = true;
+			MintisClient.LOGGER.info("Custom Skybox: far-plane sky active (drawn only where the sky shows)");
+		}
+	}
+
+	private static boolean farCapable() {
+		//? if >=26.2 && <26.3 {
+		/*try {
+			var device = com.mojang.blaze3d.systems.RenderSystem.getDevice();
+			// reversed Z (cleared depth 0) is what the far-plane test relies on: the Vulkan backend; Mintis Shaders draw their own sky
+			if (device == null || MintisShadersModule.active()) {
+				return false;
+			}
+			String backend = device.getDeviceInfo().backendName();
+			if ("vulkan".equalsIgnoreCase(backend)) {
+				return true;
+			}
+			// OpenGL: the same reversed Z when the driver has clip control (26.2's GlDevice turns it on then) - not otherwise
+			return "opengl".equalsIgnoreCase(backend) && glClipControl();
+		} catch (RuntimeException | LinkageError e) {
+			return false;
+		}
+		*///?} else if >=1.21.11 && <26.1 {
+		// 1.21.11 (OpenGL, normal depth): the far-plane triangle at depth 1. Iris draws its own sky - the old pass there.
+		return !net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("iris")
+				&& !net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("vulkanmod");
+		//?} else {
+		/*return false;
+		*///?}
+	}
+
+	private static Boolean clipControl;
+
+	/** Whether the OpenGL context has ARB_clip_control (asked once, only on the OpenGL backend). */
+	private static boolean glClipControl() {
+		if (clipControl == null) {
+			var caps = org.lwjgl.opengl.GL.getCapabilities();
+			clipControl = caps != null && caps.GL_ARB_clip_control;
+		}
+		return clipControl;
+	}
+
+	//? if >=26.2 && <26.3 {
+	/*private static com.mojang.blaze3d.pipeline.RenderPipeline farPipeline;
+
+	// After the solid world, inside the main pass (TurboSkyDeferMixin): the sky where no terrain / entity was drawn.
+	public static void drawFar() {
+		if (!farReady) {
+			return;
+		}
+		farReady = false;
+		try {
+			var client = net.minecraft.client.Minecraft.getInstance();
+			var target = client.gameRenderer.mainRenderTarget();
+			var skyTex = client.getTextureManager().getTexture(SKY_ID);
+			var paramsTex = client.getTextureManager().getTexture(PARAMS_ID);
+			if (target == null || skyTex == null || paramsTex == null || target.getDepthTextureView() == null) {
+				applyIfActive();
+				return;
+			}
+			if (farPipeline == null) {
+				farPipeline = com.mojang.blaze3d.pipeline.RenderPipeline.builder(net.minecraft.client.renderer.RenderPipelines.POST_PROCESSING_SNIPPET)
+						.withLocation(net.minecraft.resources.Identifier.fromNamespaceAndPath("mintis-client", "skybox_far"))
+						.withVertexShader(net.minecraft.resources.Identifier.withDefaultNamespace("core/screenquad"))
+						.withFragmentShader(net.minecraft.resources.Identifier.fromNamespaceAndPath("mintis-client", "post/mintis_skybox_direct"))
+						.withBindGroupLayout(com.mojang.blaze3d.pipeline.BindGroupLayout.builder().withSampler("SkySampler").withSampler("ParamsSampler").build())
+						// the triangle sits at clip z 0 = depth 0 = the far plane (reversed Z): passes only where the depth is still clear
+						.withDepthStencilState(new com.mojang.blaze3d.pipeline.DepthStencilState(com.mojang.blaze3d.platform.CompareOp.GREATER_THAN_OR_EQUAL, false))
+						.build();
+			}
+			var samplers = com.mojang.blaze3d.systems.RenderSystem.getSamplerCache();
+			try (var pass = com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Mintis skybox (far plane)",
+					target.getColorTextureView(), java.util.Optional.empty(), target.getDepthTextureView(), java.util.OptionalDouble.empty())) {
+				pass.setPipeline(farPipeline);
+				pass.bindTexture("SkySampler", skyTex.getTextureView(), samplers.getClampToEdge(com.mojang.blaze3d.textures.FilterMode.LINEAR));
+				pass.bindTexture("ParamsSampler", paramsTex.getTextureView(), samplers.getClampToEdge(com.mojang.blaze3d.textures.FilterMode.NEAREST));
+				pass.draw(3, 1, 0, 0);
+			}
+			logFar();
+		} catch (Throwable t) {
+			broken = true;
+			MintisClient.LOGGER.error("Custom Skybox (far plane) failed - turning it off for this session", t);
+		}
+	}
+	*///?} else if >=1.21.11 && <26.1 {
+	private static com.mojang.blaze3d.pipeline.RenderPipeline farPipeline;
+
+	/** Before the translucent world (Fabric BEFORE_TRANSLUCENT): the sky where no terrain / entity was drawn. */
+	public static void drawFar() {
+		if (!farReady) {
+			return;
+		}
+		farReady = false;
+		try {
+			MinecraftClient client = MinecraftClient.getInstance();
+			var target = client.getFramebuffer();
+			var skyTex = client.getTextureManager().getTexture(SKY_ID);
+			var paramsTex = client.getTextureManager().getTexture(PARAMS_ID);
+			if (target == null || skyTex == null || paramsTex == null || target.getDepthAttachmentView() == null) {
+				applyIfActive();
+				return;
+			}
+			if (farPipeline == null) {
+				farPipeline = com.mojang.blaze3d.pipeline.RenderPipeline.builder(net.minecraft.client.gl.RenderPipelines.POST_EFFECT_PROCESSOR_SNIPPET)
+						.withLocation(Identifier.of("mintis-client", "skybox_far"))
+						.withVertexShader(Identifier.of("mintis-client", "core/skybox_far"))
+						.withFragmentShader(Identifier.of("mintis-client", "post/mintis_skybox_direct"))
+						.withSampler("SkySampler")
+						.withSampler("ParamsSampler")
+						// at depth 1 (the cleared value): "less or equal" passes only where nothing was drawn
+						.withDepthTestFunction(com.mojang.blaze3d.platform.DepthTestFunction.LEQUAL_DEPTH_TEST)
+						.withDepthWrite(false)
+						.build();
+			}
+			var samplers = com.mojang.blaze3d.systems.RenderSystem.getSamplerCache();
+			try (var pass = com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Mintis skybox (far plane)",
+					target.getColorAttachmentView(), java.util.OptionalInt.empty(), target.getDepthAttachmentView(), java.util.OptionalDouble.empty())) {
+				pass.setPipeline(farPipeline);
+				com.mojang.blaze3d.systems.RenderSystem.bindDefaultUniforms(pass);
+				pass.bindTexture("SkySampler", skyTex.getGlTextureView(), samplers.get(com.mojang.blaze3d.textures.FilterMode.LINEAR));
+				pass.bindTexture("ParamsSampler", paramsTex.getGlTextureView(), samplers.get(com.mojang.blaze3d.textures.FilterMode.NEAREST));
+				pass.draw(0, 3);
+			}
+			logFar();
+		} catch (Throwable t) {
+			broken = true;
+			MintisClient.LOGGER.error("Custom Skybox (far plane) failed - turning it off for this session", t);
+		}
+	}
+	//?} else {
+	/*public static void drawFar() {
+	}
+	*///?}
+
+	/** Where a level-render hook exists: 26.2+ and 1.21.10 / 1.21.11 (owner 2026-11-24: "Custom Skybox on 1.21.11"). */
+	public static boolean supported() {
+		//? if >=26.2 {
+		/*return true;
+		*///?} else if >=1.21.10 && <26.1 {
+		return true;
+		//?} else {
+		/*return false;
+		*///?}
+	}
+
+	/** The sun's angle in radians (0 = noon): Mintis Shaders captures it from the sky on 26.2+; 1.21.x works it out here. */
+	private static double sunAngle() {
+		//? if >=26.2 {
+		/*return MintisShadersModule.sunAngle();
+		*///?} else if >=26.1 {
+		/*return 0; // no Custom Skybox on 26.1
+		*///?} else {
+		MinecraftClient client = MinecraftClient.getInstance();
+		if (client.world == null) {
+			return 0;
+		}
+		// vanilla's sky angle (DimensionType.getSkyAngle): eased fraction of the day, 0 = noon
+		double d = net.minecraft.util.math.MathHelper.fractionalPart(client.world.getTimeOfDay() / 24000.0 - 0.25);
+		double e = 0.5 - Math.cos(d * Math.PI) / 2.0;
+		return (d * 2.0 + e) / 3.0 * Math.PI * 2.0;
+		//?}
+	}
+
+	private static int moonPhase() {
+		//? if >=26.2 {
+		/*return MintisShadersModule.moonPhase();
+		*///?} else if >=26.1 {
+		/*return 0;
+		*///?} else {
+		MinecraftClient client = MinecraftClient.getInstance();
+		return client.world == null ? 0 : (int) Math.floorMod(client.world.getTimeOfDay() / 24000L, 8L);
+		//?}
+	}
+
+	/** Right after the world, before the hand (SkyboxFrameMixin). Render thread. */
+	public static void applyIfActive() {
+		SkyboxModule m = instance;
+		if (m == null || !m.isEnabled() || broken) {
+			return;
+		}
+		m.apply(false);
+	}
+
+	/** {@code direct}: before the world, straight into the frame (full opacity); else the depth-tested blend pass. */
+	private void apply(boolean direct) {
+		applyMode(direct ? MODE_DIRECT : MODE_EFFECT);
+	}
+
+	private void applyMode(int mode) {
+		boolean direct = mode == MODE_DIRECT;
+		MinecraftClient client = MinecraftClient.getInstance();
+		if (client.player == null || client.world == null) {
+			return;
+		}
+		if (overworldOnly && MintisShadersModule.dimension() != 0) {
+			return;
+		}
+		try {
+			// the stars are baked into the picture (2026-11-28, owner: the per-pixel stars cost too much and barely show):
+			// a new star amount means a new picture
+			double starsNow = starAmount() * stars;
+			String key = sky + "|" + starsNow;
+			if (!key.equals(loadedSky)) {
+				loadedSky = key;
+				String name = sky;
+				Thread.ofVirtual().start(() -> {
+					int[] argb = decode(name);
+					if (argb != null && starsNow > 0) {
+						bakeStars(argb, starsNow);
+					}
+					if (argb != null) {
+						// the image's own byte order (ABGR) here, off the render thread: the upload is then one block copy
+						for (int i = 0; i < argb.length; i++) {
+							int c = argb[i];
+							argb[i] = (c & 0xFF00FF00) | ((c & 0xFF) << 16) | ((c >> 16) & 0xFF);
+						}
+						pending = argb;
+					}
+				});
+			}
+			if (skyTexture == null) {
+				skyTexture = new NativeImageBackedTexture(() -> "mintis-skybox", new NativeImage(W, H, false));
+				client.getTextureManager().registerTexture(SKY_ID, skyTexture);
+				net.mintisclient.mintis.client.util.TextureMemory.dropPixelsLater(skyTexture);
+			}
+			int[] next = pending;
+			if (next != null) {
+				pending = null;
+				NativeImageBackedTexture texture = skyTexture;
+				// the 32 MB RAM copy only exists while a new picture goes up (2026-11-29, RAM pass): a fresh full-size image
+				// into the same texture (the post chain holds on to it), uploaded, then freed again
+				//? if >=1.21.2 {
+				//? if <26.1 {
+				texture.setImage(new NativeImage(W, H, false));
+				//?} else {
+				/*texture.setPixels(new NativeImage(W, H, false));
+				*///?}
+				//?}
+				NativeImage image = texture.getImage();
+				// one block copy (8.4 million pixels one by one on the render thread was a hitch on every preset change)
+				//? if <26.1 {
+				//? if <1.21.2 {
+				/*long pointer = net.mintisclient.mintis.client.compat.ImageCompat.pointer(image);
+				*///?} else {
+				long pointer = image.imageId();
+				//?}
+				//?} else {
+				/*long pointer = image.getPointer();
+				*///?}
+				org.lwjgl.system.MemoryUtil.memIntBuffer(pointer, next.length).put(0, next, 0, next.length);
+				skyTexture.upload();
+				net.mintisclient.mintis.client.util.TextureMemory.dropPixelsLater(skyTexture);
+			}
+			if (!uploadParams(client)) {
+				return;
+			}
+			// Fetched every frame (vanilla caches it): a resource reload - e.g. a server resource pack - closes the old one.
+			if (net.mintisclient.mintis.client.util.ClientCompat.reloadingResources()) {
+				return; // never mid-reload (see ClientCompat.reloadingResources)
+			}
+			if (mode == MODE_FAR) {
+				farReady = true;   // drawn after the solid world (drawFar)
+				return;
+			}
+			processor = load(client, direct ? DIRECT : EFFECT);
+			if (processor == null) {
+				return;
+			}
+			//? if <26.1 {
+			//? if >=1.21.2 {
+			processor.render(client.getFramebuffer(), POOL);
+			POOL.decrementLifespan();
+			//?}
+			//?} else if <26.2 {
+			/*processor.process(client.getMainRenderTarget(), POOL);
+			POOL.endFrame();
+			*///?} else {
+			/*processor.process(client.gameRenderer.mainRenderTarget(), POOL);
+			POOL.endFrame();
+			*///?}
+		} catch (Throwable t) {
+			broken = true;
+			MintisClient.LOGGER.error("Custom Skybox failed to render - turning it off for this session", t);
+		}
+	}
+
+	private static PostEffectProcessor load(MinecraftClient client, Identifier id) {
+		//? if >=1.21.2 {
+		return client.getShaderLoader().loadPostEffect(id, DefaultFramebufferSet.MAIN_ONLY);
+		//?} else {
+		/*return null;
+		*///?}
+	}
+
+	/** Camera axes, fov and settings into the 12x1 params texture (decoded in mintis_skybox.fsh); false = no camera yet. */
+	private boolean uploadParams(MinecraftClient client) {
+		double[] cam = net.mintisclient.mintis.client.pvp.PvpCompat.cameraPos();
+		if (cam == null) {
+			return false;
+		}
+		// world axes seen from the camera: row i of the world->view rotation = camera axis i in the world
+		float[] ex = net.mintisclient.mintis.client.util.ClientCompat.cameraView(cam[0] + 1, cam[1], cam[2]);
+		float[] ey = net.mintisclient.mintis.client.util.ClientCompat.cameraView(cam[0], cam[1] + 1, cam[2]);
+		float[] ez = net.mintisclient.mintis.client.util.ClientCompat.cameraView(cam[0], cam[1], cam[2] + 1);
+		double aspect = client.getWindow().getWidth() / (double) Math.max(1, client.getWindow().getHeight());
+		double turn = (rotation / 360.0 + (System.nanoTime() / 1e9) * spin / 360.0 / 60.0) % 1.0;
+		double night = darkerAtNight ? smooth(-0.15, 0.25, Math.cos(sunAngle())) : 1.0;
+		double bright = Math.max(0, Math.min(1, brightness * (0.28 + 0.72 * night)));
+		double[] v = {
+				ex[0], ey[0], ez[0],          // right
+				ex[1], ey[1], ez[1],          // up
+				-ex[2], -ey[2], -ez[2],       // forward (view space looks down -z)
+				ex[3] / 2 - 1, aspect / 2 - 1, // tan(fov/2), aspect: stored as x/2 - 1 so 0..4 fits
+				turn * 2 - 1, opacity * 2 - 1, (keepSunMoon ? 1 : 0) * 2 - 1, bright * 2 - 1,
+				-1,                           // flipY off
+				(System.nanoTime() / 1e9 % 60.0) / 30.0 - 1,   // star twinkle clock
+				-1, stars * 2 - 1,            // star amount 0: they're baked into the panorama now (see bakeStars)
+				-Math.sin(sunAngle()), Math.cos(sunAngle()), // sun direction (x, y)
+				moonPhase() / 8.0 * 2 - 1,
+				client.getWindow().getHeight() / 2048.0 - 1, -1}; // frame height (the direct pass can't ask its input)
+		if (paramsTexture == null) {
+			paramsTexture = new NativeImageBackedTexture(() -> "mintis-skybox-params", new NativeImage(12, 1, false));
+			client.getTextureManager().registerTexture(PARAMS_ID, paramsTexture);
+		}
+		NativeImageBackedTexture texture = paramsTexture;
+		NativeImage image = texture.getImage();
+		for (int px = 0; px < 12; px++) {
+			int a = s16(v[px * 2]);
+			int b = s16(v[px * 2 + 1]);
+			// texel = (a hi, a lo, b hi, b lo) as r, g, b, a
+			image.setColorArgb(px, 0, (b & 0xFF) << 24 | (a >> 8) << 16 | (a & 0xFF) << 8 | (b >> 8));
+		}
+		paramsTexture.upload();
+		return true;
+	}
+
+	/**
+	 * Static stars painted into the panorama once (ARGB, W x H, equirectangular like the shader reads it): a few thousand
+	 * soft one-to-two-texel dots, wider towards the poles where the projection squeezes them, faded at the horizon and only
+	 * where the sky is dark - what the shader used to compute for every pixel of every frame.
+	 */
+	private static void bakeStars(int[] argb, double amount) {
+		java.util.Random random = new java.util.Random(0x5EED5EEDL);
+		int bright = (int) (1100 * amount);
+		int faint = (int) (1800 * amount);
+		for (int n = 0; n < bright + faint; n++) {
+			boolean big = n < bright;
+			double y = random.nextDouble() * 2 - 1;
+			double u = random.nextDouble();
+			double h1 = random.nextDouble();
+			double h2 = random.nextDouble();
+			double h3 = random.nextDouble();
+			double horizon = smooth(-0.08, 0.06, y);
+			if (horizon <= 0) {
+				continue;
+			}
+			double lat = Math.asin(y);
+			double cx = u * W;
+			double cy = (0.5 - lat / Math.PI) * H;
+			double r = (big ? 1.1 : 0.75) * (0.6 + 0.6 * h1 * h1);
+			double rx = Math.min(r / Math.max(0.05, Math.cos(lat)), 24);
+			double b = (0.22 + 0.78 * h2 * h2 * h2) * (big ? 1.0 : 0.55) * horizon;
+			double tr = h3 < 0.5 ? 1.0 : 0.8;
+			double tg = h3 < 0.5 ? 0.9 : 0.88;
+			double tb = h3 < 0.5 ? 0.78 : 1.0;
+			int x0 = (int) Math.floor(cx - rx - 1);
+			int x1 = (int) Math.ceil(cx + rx + 1);
+			int y0 = Math.max(0, (int) Math.floor(cy - r - 1));
+			int y1 = Math.min(H - 1, (int) Math.ceil(cy + r + 1));
+			for (int py = y0; py <= y1; py++) {
+				for (int px = x0; px <= x1; px++) {
+					double dx = (px + 0.5 - cx) / rx;
+					double dy = (py + 0.5 - cy) / r;
+					double d2 = dx * dx + dy * dy;
+					if (d2 > 2.2) {
+						continue;
+					}
+					double fall = Math.exp(-d2 * 1.8);
+					int x = Math.floorMod(px, W);
+					int i = py * W + x;
+					int c = argb[i];
+					double cr = ((c >> 16) & 0xFF) / 255.0;
+					double cg = ((c >> 8) & 0xFF) / 255.0;
+					double cb = (c & 0xFF) / 255.0;
+					double lum = 0.299 * cr + 0.587 * cg + 0.114 * cb;
+					double add = b * fall * (1 - smooth(0.12, 0.42, lum));
+					if (add <= 0.002) {
+						continue;
+					}
+					cr = Math.min(1, cr + tr * add);
+					cg = Math.min(1, cg + tg * add);
+					cb = Math.min(1, cb + tb * add);
+					argb[i] = (c & 0xFF000000) | ((int) (cr * 255) << 16) | ((int) (cg * 255) << 8) | (int) (cb * 255);
+				}
+			}
+		}
+	}
+
+	/** The current preset's stars (imported pictures: none). */
+	private double starAmount() {
+		String file = PRESETS.get(sky);
+		return file == null ? 0 : STARS.getOrDefault(file, 0.0);
+	}
+
+	private static double smooth(double e0, double e1, double x) {
+		double t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+		return t * t * (3 - 2 * t);
+	}
+
+	private static int s16(double v) {
+		return Math.max(0, Math.min(65535, (int) Math.round((Math.max(-1, Math.min(1, v)) + 1) / 2 * 65535)));
+	}
+
+	// ---- panoramas ----
+
+	private static Path folder() {
+		return net.mintisclient.mintis.config.MintisPaths.root().resolve("skyboxes");
+	}
+
+	private static List<String> imported() {
+		List<String> names = new ArrayList<>();
+		try (var list = Files.list(folder())) {
+			list.filter(p -> p.getFileName().toString().endsWith(".png")).sorted()
+					.forEach(p -> names.add(p.getFileName().toString().replaceFirst("\\.png$", "")));
+		} catch (Exception ignored) {
+			// none yet
+		}
+		return names;
+	}
+
+	/** A preset or an imported panorama as W x H ARGB, or null. */
+	private static int[] decode(String name) {
+		try {
+			BufferedImage src;
+			String preset = PRESETS.get(name);
+			if (preset != null) {
+				try (var in = SkyboxModule.class.getResourceAsStream("/assets/mintis-client/textures/skybox/" + preset + ".jpg")) {
+					src = in == null ? null : javax.imageio.ImageIO.read(in);
+				}
+			} else {
+				Path file = folder().resolve(name + ".png");
+				src = Files.exists(file) ? javax.imageio.ImageIO.read(file.toFile()) : null;
+			}
+			if (src == null) {
+				return null;
+			}
+			return toArgb(scale(src, W, H));
+		} catch (Exception e) {
+			MintisClient.LOGGER.warn("Custom Skybox couldn't read {}: {}", name, e.toString());
+			return null;
+		}
+	}
+
+	private static BufferedImage scale(BufferedImage src, int w, int h) {
+		if (src.getWidth() == w && src.getHeight() == h && src.getType() == BufferedImage.TYPE_INT_ARGB) {
+			return src;
+		}
+		BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+		var g = out.createGraphics();
+		g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+		g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+		g.drawImage(src, 0, 0, w, h, null);
+		g.dispose();
+		return out;
+	}
+
+	private static int[] toArgb(BufferedImage img) {
+		int[] argb = img.getRGB(0, 0, W, H, null, 0, W);
+		for (int i = 0; i < argb.length; i++) {
+			argb[i] |= 0xFF000000;
+		}
+		return argb;
+	}
+
+	/** A picked file into a 2:1 panorama: 4:3 cube-map crosses are unfolded, anything else is used as a panorama. */
+	static BufferedImage toPanorama(BufferedImage src) {
+		double aspect = src.getWidth() / (double) src.getHeight();
+		if (Math.abs(aspect - 4.0 / 3.0) > 0.05) {
+			return scale(src, W, H);
+		}
+		int cell = src.getWidth() / 4;
+		BufferedImage out = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < H; y++) {
+			double lat = (0.5 - (y + 0.5) / H) * Math.PI;
+			for (int x = 0; x < W; x++) {
+				double lon = ((x + 0.5) / W - 0.5) * 2 * Math.PI;
+				double dx = Math.cos(lat) * Math.sin(lon);
+				double dy = Math.sin(lat);
+				double dz = -Math.cos(lat) * Math.cos(lon);
+				double ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz);
+				int col, row;
+				double u, v;
+				if (ay >= ax && ay >= az) {
+					col = 1;
+					if (dy > 0) {   // top: its lower edge meets the front's upper edge
+						row = 0;
+						u = (dx / ay + 1) / 2;
+						v = (-dz / ay + 1) / 2;
+					} else {        // bottom
+						row = 2;
+						u = (dx / ay + 1) / 2;
+						v = (dz / ay + 1) / 2;
+					}
+				} else if (ax >= az) {
+					row = 1;
+					if (dx > 0) {   // right
+						col = 2;
+						u = (dz / ax + 1) / 2;
+					} else {        // left
+						col = 0;
+						u = (-dz / ax + 1) / 2;
+					}
+					v = (-dy / ax + 1) / 2;
+				} else {
+					row = 1;
+					if (dz < 0) {   // front
+						col = 1;
+						u = (dx / az + 1) / 2;
+					} else {        // back
+						col = 3;
+						u = (-dx / az + 1) / 2;
+					}
+					v = (-dy / az + 1) / 2;
+				}
+				int sx = Math.min(cell - 1, (int) (u * cell)) + col * cell;
+				int sy = Math.min(cell - 1, (int) (v * cell)) + row * cell;
+				out.setRGB(x, y, src.getRGB(Math.min(src.getWidth() - 1, sx), Math.min(src.getHeight() - 1, sy)));
+			}
+		}
+		return out;
+	}
+
+	/** "Import..." - pick a picture, turn it into a panorama, save it and switch to it. */
+	private void importPicture() {
+		importStatus = "Pick a picture...";
+		Thread.ofVirtual().start(() -> {
+			try {
+				Path file = net.mintisclient.mintis.client.gui.NativeFileDialog.pickPictureFile("Pick a skybox (2:1 panorama or 4:3 cube-map cross)");
+				if (file == null) {
+					importStatus = "";
+					return;
+				}
+				BufferedImage src = javax.imageio.ImageIO.read(file.toFile());
+				if (src == null) {
+					importStatus = "That file isn't a picture Mintis can read (PNG / JPG).";
+					return;
+				}
+				BufferedImage pano = toPanorama(src);
+				String base = file.getFileName().toString().replaceFirst("\\.[A-Za-z0-9]+$", "").replaceAll("[^A-Za-z0-9 _-]", "").trim();
+				if (base.isEmpty() || PRESETS.containsKey(base)) {
+					base = "Imported " + System.currentTimeMillis() % 100000;
+				}
+				Files.createDirectories(folder());
+				javax.imageio.ImageIO.write(pano, "png", folder().resolve(base + ".png").toFile());
+				String name = base;
+				MinecraftClient.getInstance().execute(() -> {
+					sky = name;
+					importStatus = "Imported \"" + name + "\".";
+				});
+			} catch (Exception e) {
+				importStatus = "Couldn't import: " + e.getMessage();
+				MintisClient.LOGGER.warn("Custom Skybox import failed", e);
+			}
+		});
+	}
+
+	@Override
+	public void onDisable() {
+		//? if >=1.21.2 {
+		POOL.clear();
+		//?}
+	}
+
+	/** The preview-card picker (presets show a rendered preview, imported pictures a thumbnail of themselves). */
+	private void openPicker(List<String> options) {
+		MinecraftClient client = MinecraftClient.getInstance();
+		//? if <26.1 {
+		var parent = client.currentScreen;
+		//?} else if <26.2 {
+		/*var parent = client.screen;
+		*///?} else {
+		/*var parent = client.gui.screen();
+		*///?}
+		var picker = new net.mintisclient.mintis.client.gui.SkyboxPickerScreen(options,
+				name -> PRESETS.containsKey(name) ? Identifier.of("mintis-client", "textures/skybox/preview/" + PRESETS.get(name) + ".png") : null,
+				SkyboxModule::thumbnailPng, () -> sky, name -> sky = name);
+		picker.returnTo(parent);
+		client.setScreen(picker);
+	}
+
+	/** A 320x160 PNG of an imported panorama, for the picker. */
+	private static byte[] thumbnailPng(String name) {
+		try {
+			Path file = folder().resolve(name + ".png");
+			BufferedImage src = Files.exists(file) ? javax.imageio.ImageIO.read(file.toFile()) : null;
+			if (src == null) {
+				return null;
+			}
+			BufferedImage small = new BufferedImage(320, 160, BufferedImage.TYPE_INT_ARGB);
+			var g = small.createGraphics();
+			g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+			g.drawImage(src, 0, 0, 320, 160, null);
+			g.dispose();
+			var out = new java.io.ByteArrayOutputStream();
+			javax.imageio.ImageIO.write(small, "png", out);
+			return out.toByteArray();
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	@Override
+	public List<ConfigField> configFields() {
+		List<String> options = new ArrayList<>(PRESETS.keySet());
+		options.addAll(imported());
+		if (!options.contains(sky)) {
+			options.add(sky);
+		}
+		java.util.function.DoubleFunction<String> pct = v -> Math.round(v * 100) + "%";
+		List<ConfigField> fields = new ArrayList<>(List.of(
+				new ConfigField.ActionButtonField("Choose Skybox... (" + sky + ")", () -> openPicker(options)),
+				new ConfigField.ChoiceField("Skybox", options, () -> sky, v -> sky = v),
+				new ConfigField.ActionButtonField(importStatus.isEmpty() ? "Import Picture..." : importStatus, this::importPicture),
+				new ConfigField.SliderField("Opacity", 0.1, 1.0, () -> opacity, v -> opacity = Math.round(v * 100) / 100.0, pct),
+				new ConfigField.SliderField("Brightness", 0.2, 1.0, () -> brightness, v -> brightness = Math.round(v * 100) / 100.0, pct),
+				new ConfigField.SliderField("Rotation", 0, 359, () -> rotation, v -> rotation = Math.round(v), v -> Math.round(v) + "°"),
+				new ConfigField.SliderField("Spin (degrees per minute)", 0, 30, () -> spin, v -> spin = Math.round(v * 2) / 2.0, v -> v == 0 ? "Off" : v + "°"),
+				new ConfigField.SliderField("Stars", 0, 1, () -> stars, v -> stars = Math.round(v * 100) / 100.0, pct),
+				new ConfigField.ToggleField("Sun & Moon", () -> keepSunMoon, v -> keepSunMoon = v),
+				new ConfigField.ToggleField("Darker At Night", () -> darkerAtNight, v -> darkerAtNight = v),
+				new ConfigField.ToggleField("Overworld Only", () -> overworldOnly, v -> overworldOnly = v)));
+		return fields;
+	}
+}
