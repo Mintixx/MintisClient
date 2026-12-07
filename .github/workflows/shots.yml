@@ -23,10 +23,16 @@ jobs:
           cat > /tmp/shots.sh <<'S'
           mkdir -p shots
           ./gradlew ":1.21.11:runClient" --args="--width 1280 --height 720" > shots/game.log 2>&1 &
-          for i in $(seq 1 90); do sleep 5; grep -q "Sound engine started" shots/game.log && break; done
+          for i in $(seq 1 90); do sleep 5; grep -q "game ready" shots/game.log && break; done
           sleep 25
-          shot() { import -window root "shots/$1.png"; }
-          click() { xdotool mousemove $1 $2; sleep 1; xdotool mousedown 1; sleep 0.3; xdotool mouseup 1; sleep 5; }
+          xdotool search --name Minecraft | tail -1 | xargs -r xdotool windowfocus || true
+          xdotool search --name Minecraft getwindowgeometry %@ > shots/window.txt 2>&1 || true
+          shot() {
+            xdotool mousemove 20 400; sleep 2; xdotool key F2; sleep 4
+            f=$(ls -t versions/1.21.11/run/screenshots/*.png run/screenshots/*.png 2>/dev/null | head -1)
+            if [ -n "$f" ]; then cp "$f" "shots/$1.png"; else import -window root "shots/$1.png"; fi
+          }
+          click() { xdotool mousemove $1 $2; sleep 1; xdotool mousedown 1; sleep 0.4; xdotool mouseup 1; sleep 6; }
           shot 1-main-menu
           click 500 654
           shot 2-mod-menu
