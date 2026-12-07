@@ -1,5 +1,6 @@
 name: UI screenshots (temporary)
 on:
+  workflow_dispatch:
   push:
     branches: [ui-test]
     paths: [".github/**", "src/**"]
@@ -29,6 +30,6 @@ jobs:
         run: |
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          [ -f shots/game.log ] && grep -E "\[ci\]|ERROR|Exception|error:|\.java:|\s+at net\.mintis|BUILD|symbol" shots/game.log | cut -c1-300 | head -300 shots/game.log > /tmp/game.log && cp /tmp/game.log shots/game.log
+          [ -f shots/game.log ] && grep -E "\[ci\]|ERROR|Exception|error:|\.java:|\s+at net\.mintis|BUILD|symbol" shots/game.log | cut -c1-300 | head -300 > /tmp/game.log && cp /tmp/game.log shots/game.log
           git add -f shots
           git commit -qm "screenshots" && git push -q origin HEAD:ui-test
