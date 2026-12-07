@@ -1,0 +1,46 @@
+name: UI screenshots (temporary)
+on:
+  push:
+    branches: [ui-test]
+    paths: [".github/**", "src/**"]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: corretto
+          java-version: "25"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool imagemagick libgl1-mesa-dri >/dev/null
+      - name: Launch the game and take screenshots
+        run: |
+          chmod +x gradlew
+          ./gradlew ":1.21.11:classes" ":1.21.11:downloadAssets" -q
+          cat > /tmp/shots.sh <<'S'
+          mkdir -p shots
+          ./gradlew ":1.21.11:runClient" --args="--width 1280 --height 720" > shots/game.log 2>&1 &
+          for i in $(seq 1 90); do sleep 5; grep -q "Sound engine started" shots/game.log && break; done
+          sleep 25
+          shot() { import -window root "shots/$1.png"; }
+          click() { xdotool mousemove $1 $2; sleep 1; xdotool mousedown 1; sleep 0.3; xdotool mouseup 1; sleep 5; }
+          shot 1-main-menu
+          click 500 654
+          shot 2-mod-menu
+          click 1106 81
+          shot 3-hub
+          pkill -f KnotClient || true
+          S
+          for d in versions/1.21.11/run run; do mkdir -p $d; printf 'onboardAccessibility:false\nguiScale:2\nnarrator:0\nskipMultiplayerWarning:true\n' > $d/options.txt; done
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" bash /tmp/shots.sh
+      - name: Save to this branch
+        if: always()
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          [ -f shots/game.log ] && tail -c 200000 shots/game.log > /tmp/game.log && cp /tmp/game.log shots/game.log
+          git add -f shots
+          git commit -qm "screenshots" && git push -q origin HEAD:ui-test
