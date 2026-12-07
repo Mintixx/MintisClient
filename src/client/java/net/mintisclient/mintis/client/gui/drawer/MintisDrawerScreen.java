@@ -57,10 +57,12 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 	private static final float HANDLE_TIME = 0.26f;
 
 	private static final int GLASS = 0xD00F1413;        // the panel, over the frosted (blurred) game behind it
-	private static final int GLASS_FULL = 0xEA0F1413;   // the full menu
-	private static final float SIDE = 150f;             // full menu: sidebar width
-	private static final float TILE_H = 112f;           // full menu: card height
-	private static final int OFF = 0xFF2B3230;          // "Disabled" button
+	private static final int GLASS_FULL = 0xF2111315;   // the full menu
+	private static final float TILE_H = 104f;           // mod menu: card height
+	private static final int ON = 0xFF1F8A5B;           // "Enabled" button
+	private static final int OFF = 0xFF272B2E;          // "Disabled" button
+	private static final float HUB_W = 230f;            // Right Shift hub
+	private static final float HUB_H = 168f;
 	private static final Identifier LOGO = Identifier.of("mintis-client", "textures/icon/logo.png");
 	private static final int TEXT_1 = 0xEBFFFFFF;
 	private static final int GLASS_EDGE = 0x26FFFFFF;
@@ -185,7 +187,7 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 	private float openAnim = 0f;
 	private float handleAnim = 0f;
 	// full menu (the panel grown into the big glass menu); what R-Shift opens is DrawerPrefs
-	private boolean expanded = DrawerPrefs.startFull();
+	private boolean expanded = DrawerPrefs.FULL.equals(DrawerPrefs.mode());
 	private float expandAnim = expanded ? 1f : 0f;
 	private float lastDelta;
 	// closing animates out (Esc, the menu key, close()) before the screen really goes
@@ -258,6 +260,8 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 	/** Opens straight on a module's settings (clicking a HUD element, or from elsewhere). */
 	public MintisDrawerScreen openModule(Module module) {
 		explicitOpen = true;
+		expanded = true;
+		expandAnim = 1f;
 		Cat cat = catOf(module);
 		stack.clear();
 		stack.add(new Page(Kind.HOME, null, null));
@@ -473,7 +477,7 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 		}
 		// the panel gets a lighter blur (the HUD stays crisp on top); it lifts when the panel slides away to place things
 		float e = easeInOut(expandAnim);
-		return Math.round(net.mintisclient.mintis.client.gui.glass.GlassPrefs.blurRadius(Math.round(10f + 2f * e)) * ease(openAnim));   // Settings > Theme: Blur (only behind the glass)
+		return Math.round(net.mintisclient.mintis.client.gui.glass.GlassPrefs.blurRadius(Math.round(10f + 2f * e)) * ease(openAnim) * e);   // Settings > Theme: Blur (only behind the glass)
 	}
 
 	// ---------------------------------------------------------------- geometry
@@ -487,10 +491,10 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 	}
 
 	/** The drawer's left edge in units (slides right when hidden). */
-	/** The panel's rect in units (slides right when hidden). */
+	/** The hub's rect in units: centred, lifting in a little when opening. */
 	private float[] panelRect() {
-		float slide = (1f - ease(openAnim)) * (DW + M + 24f);
-		return new float[] {W() - M - DW + slide, M, DW, H() - 2 * M};
+		float lift = (1f - ease(openAnim)) * 14f;
+		return new float[] {(W() - HUB_W) / 2f, (H() - HUB_H) / 2f + lift, HUB_W, HUB_H};
 	}
 
 	/** The full menu's rect: centred, as big as the window allows (lifts in a little when opening). */
@@ -581,7 +585,7 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 	}
 
 	private boolean autoHidden() {
-		return open && (dragging != null || resizing != null) && dragMoved && mouseU > W() - M - DW - 40f;
+		return open && !expanded && (dragging != null || resizing != null) && dragMoved;   // the hub gets out of the way
 	}
 
 	/** Ease-out quart: starts moving right away, settles softly. */
@@ -891,6 +895,10 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 				net.mintisclient.mintis.client.gui.glass.SharpFrame.drawBlurredInside(context, this.width, this.height, gx, gy, gw, gh, Math.round(gRad * k));
 			}
 		}
+		int dim = Math.round(0x70 * ease(openAnim) * (1f - easeInOut(expandAnim)));
+		if (dim > 0) {
+			context.fill(0, 0, this.width, this.height, dim << 24);
+		}
 		if (expandAnim < 0.5f) {
 			renderHud(context, mouseX, mouseY, delta);   // the full menu covers the HUD; Edit HUD brings it back
 		}
@@ -906,7 +914,6 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 		ModuleScenes.push(context);
 		ModuleScenes.scale(context, k, k);
 		renderHint(context);
-		renderHandle(context);
 		if (openAnim > 0.01f) {
 			renderDrawer(context);
 		}
@@ -1009,28 +1016,6 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 
 	// ---- the glass drawer (units)
 
-	private void renderHandle(DrawContext c) {
-		float a = ease(handleAnim);
-		if (a < 0.02f) {
-			return;
-		}
-		// a glass tab on the right edge: red Mintis dot over a chevron
-		float w = 26f;
-		float h = 84f;
-		float x = W() - w + (1f - a) * 30f;
-		float y = (H() - h) / 2f;
-		boolean hover = mouseU >= x && mouseV >= y && mouseV <= y + h;
-		MintisDraw.shadow(c, Math.round(x), Math.round(y), Math.round(w + 14), Math.round(h), 12, 12, 3, alpha(0x60000000, a));
-		rect(c, x, y, w + 14f, h, 12f, hover ? 0xE8262629 : GLASS, a);
-		MintisDraw.strokeRounded(c, x, y, w + 14f, h, 12f, 1f, alpha(GLASS_EDGE, a));
-		img(c, LOGO, x + w / 2f - 8f, y + 14f, 16f, WHITE, a);
-		icon(c, "d_chev_l", x + w / 2f - 7f, y + h / 2f + 2f, 14f, WHITE, a);
-		hits.add(new Hit(x, y, w, h, () -> {
-			open = true;
-			net.mintisclient.mintis.client.sound.MintisUiSounds.expand();
-		}));
-	}
-
 	/** A small glass hint above the game while the panel is out: what you can do with the HUD right here. */
 	private void renderHint(DrawContext c) {
 		if (PROMO_MATTE) {
@@ -1041,7 +1026,7 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 		if (a < 0.02f) {
 			return;
 		}
-		float free = rectNow()[0];
+		float free = W();
 		Text t = fit("Drag elements to move  \u00b7  pull a corner to resize  \u00b7  click one for its settings", false, free - 70f);
 		float w = tw(t) + 38f;
 		float x = (free - w) / 2f;
@@ -1075,7 +1060,7 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 			c.fill(0, 0, (int) Math.ceil(W()) + 1, (int) Math.ceil(H()) + 1, alpha(0x1C000000, e * a));
 		}
 		float rad = net.mintisclient.mintis.client.gui.glass.GlassPrefs.radius(14f - 4f * e);
-		glass(c, x, y, w, h, rad, net.mintisclient.mintis.client.gui.glass.GlassPrefs.tint(MintisAnim.lerpArgb(GLASS, GLASS_FULL, e)), a);
+		glass(c, x, y, w, h, rad, net.mintisclient.mintis.client.gui.glass.GlassPrefs.tint(GLASS_FULL), a * e);
 		glassHit = new Hit(x, y, w, h, () -> {
 		});
 		hits.add(glassHit);   // eats clicks on the glass itself
@@ -1131,7 +1116,7 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 			float[] f = fullRect();
 			renderFull(c, x + (w - f[2]) / 2f, y + (h - f[3]) / 2f, f[2], f[3], a, live);
 		} else {
-			renderPanel(c, x, y, h, a, live);
+			renderHub(c, x, y, w, h, a, live);
 		}
 		unclip(c);
 		if (!live) {
@@ -1139,38 +1124,46 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 		}
 	}
 
-	private void renderPanel(DrawContext c, float x, float y, float h, float a, boolean live) {
-		// header: red dot, Mintis, profile dropdown, grow into the full menu, slide away
-		float hy = y + 14f;
-		img(c, LOGO, x + PAD, hy - 4f, 20f, WHITE, a);
-		float bx = x + DW - PAD - 22f;
-		roundButton(c, "d_collapse", bx, hy - 5f, 22f, a, () -> {
-			open = false;
-			net.mintisclient.mintis.client.sound.MintisUiSounds.collapse();
-			profileMenu = false;
-			moreMenu = false;
-		});
-		float ex = bx - 26f;
-		roundButton(c, "d_expand", ex, hy - 5f, 22f, a, () -> setExpanded(true));
-		float px = renderProfileButton(c, ex - 6f, hy - 5f, a);
-		if (live) {
-			tourAnchor.put("collapse", new float[] {bx, hy - 5f, 22f, 22f});
-			tourAnchor.put("expand", new float[] {ex, hy - 5f, 22f, 22f});
-			tourAnchor.put("profile", new float[] {px, hy - 5f, ex - 6f - px, 22f});
-			tourAnchor.put("panel", new float[] {x, y, DW, h});
-		}
+	/** Right Shift: logo, name and three buttons over the editable HUD. */
+	private void renderHub(DrawContext c, float x, float y, float w, float h, float a, boolean live) {
+		float mid = x + w / 2f;
+		img(c, LOGO, mid - 36f, y + 6f, 72f, WHITE, a);
+		Text first = B("MINTIS");
+		Text second = R(" CLIENT");
+		float big = 1.7f;
+		ModuleScenes.push(c);
+		ModuleScenes.move(c, mid - (tw(first) + tw(second)) * big / 2f, y + 90f);
+		ModuleScenes.scale(c, big, big);
+		text(c, first, 0f, 0f, WHITE, a);
+		text(c, second, tw(first), 0f, WHITE, a);
+		ModuleScenes.pop(c);
 
-		// pages
-		float cy = y + HEADER;
-		float ch = h - HEADER - 8f;   // no dock in the panel: the features are on Home
+		float by = y + 122f;
+		float side = 32f;
+		float gap = 7f;
+		float main = 130f;
+		float bx = mid - (side * 2f + gap * 2f + main) / 2f;
+		hubButton(c, bx, by, side, "emotes", null, a, live,
+				() -> this.client.setScreen(new net.mintisclient.mintis.client.gui.EmoteLockerScreen(this)));
+		hubButton(c, bx + side + gap, by, main, null, "MODS", a, live, () -> setExpanded(true));
+		hubButton(c, bx + side + gap + main + gap, by, side, "d_shirt", null, a, live, () -> openEntry("skins"));
 		if (live) {
-			bodyTop = cy;
-			bodyBottom = cy + ch;
+			bodyTop = 0f;
+			bodyBottom = 0f;
 		}
-		clip(c, x + 1f, cy, DW - 2f, ch);
-		pages(c, x, DW, cy, ch, a, live, false);
-		unclip(c);
+	}
 
+	private void hubButton(DrawContext c, float x, float y, float w, String iconKey, String label, float a, boolean live, Runnable click) {
+		boolean hover = live && inside(x, y, w, 32f);
+		rect(c, x, y, w, 32f, 5f, hover ? 0xE0262C2E : 0xD0121517, a);
+		MintisDraw.strokeRounded(c, x, y, w, 32f, 5f, 1f, alpha(hover ? acc() : 0x30FFFFFF, a));
+		if (iconKey != null) {
+			icon(c, iconKey, x + (w - 15f) / 2f, y + 8.5f, 15f, hover ? WHITE : TEXT_2, a);
+		} else {
+			Text t = B(label);
+			text(c, t, x + (w - tw(t)) / 2f, y + 12f, WHITE, a);
+		}
+		hits.add(new Hit(x, y, w, 32f, click));
 	}
 
 	/** The current page sliding in over the one before (a short slide and a crossfade). */
@@ -1301,46 +1294,17 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 		return mouseU >= x && mouseU < x + w && mouseV >= y && mouseV < y + h;
 	}
 
-	// ---- the full menu: sidebar (brand, categories, Edit HUD, dock), top bar (title, search, profile), tile grid
+	// ---- the mod menu: header (title, shortcuts, profile), filter chips + search, card grid
 
 	private void renderFull(DrawContext c, float x, float y, float w, float h, float a, boolean live) {
-		// sidebar
-		rect(c, x + 6f, y + 6f, SIDE - 6f, h - 12f, 8f, 0x52000000, a);
-		img(c, LOGO, x + 16f, y + 17f, 28f, WHITE, a);
-		text(c, B("MINTIS"), x + 50f, y + 21f, WHITE, a);
-		text(c, Mo("CLIENT"), x + 50f, y + 33f, acc(), a);
-		renderTabs(c, x + 12f, y + 62f, SIDE - 18f, a);
+		// header
+		float hy = y + 12f;
+		Text brand = B("MOD MENU");
+		float bw = tw(brand) + 42f;
+		rect(c, x + 14f, hy, bw, 28f, 5f, ON, a);
+		img(c, LOGO, x + 21f, hy + 5f, 18f, WHITE, a);
+		text(c, brand, x + 44f, hy + 10f, WHITE, a);
 
-		float fy = y + h - 76f;
-		Text eh = B("Edit HUD");
-		float ew = SIDE - 22f;
-		boolean eHover = inside(x + 14f, fy, ew, 28f);
-		rect(c, x + 14f, fy, ew, 28f, 6f, eHover ? MintisAnim.lerpArgb(acc(), 0xFF000000, 0.08f) : acc(), a);
-		float ex = x + 14f + (ew - tw(eh) - 20f) / 2f;
-		icon(c, "d_layout", ex, fy + 8f, 12f, onAcc(), a);
-		text(c, eh, ex + 20f, fy + 10f, onAcc(), a);
-		// Edit HUD from the full menu: the whole screen for moving things, the side panel slides away too
-		hits.add(new Hit(x + 14f, fy, ew, 28f, () -> {
-			setExpanded(false);
-			open = false;
-			profileMenu = false;
-			moreMenu = false;
-		}));
-
-		// top bar of the content area
-		float cx = x + SIDE;
-		float cw = w - SIDE;
-		float rowTop = y + 16f;
-		int tab = search.isEmpty() ? tabOf(page()) : 0;
-		Text title = B(search.isEmpty() ? pillLabels().get(tab) : "Search");
-		text(c, title, cx + 18f, rowTop + 9f, WHITE, a);
-		float sb = x + w - 16f - 26f;
-		roundButton(c, "d_shrink", sb, rowTop, 26f, a, () -> setExpanded(false));
-		float profX = renderProfileButton(c, sb - 8f, rowTop + 2f, a);
-		float searchW = Math.max(30f, Math.min(210f, profX - 8f - (cx + 18f + tw(title) + 16f)));
-		renderSearch(c, profX - 8f - searchW, rowTop, searchW, 26f, a, live, -1e4f, 2e4f);
-
-		// the dock, at the bottom of the sidebar
 		List<String[]> dock = new ArrayList<>();
 		for (String[] item : DOCK_ITEMS) {
 			for (MenuShell.Entry e : MenuShell.entries()) {
@@ -1350,48 +1314,66 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 				}
 			}
 		}
-		float size = 22f;
-		float gap = 5f;
-		float dy = y + h - 40f;
-		float dx = x + 6f + (SIDE - 6f - dock.size() * size - (dock.size() - 1) * gap) / 2f;
 		String hoverLabel = null;
 		float hoverX = 0;
-		for (int i = 0; i < dock.size(); i++) {
-			float bx = dx + i * (size + gap);
-			boolean hover = inside(bx, dy, size, size);
-			rect(c, bx, dy, size, size, 6f, hover ? 0x2EFFFFFF : 0x14FFFFFF, a);
-			icon(c, dock.get(i)[1], bx + 5f, dy + 5f, 12f, WHITE, a);
+		float dx = x + 14f + bw + 8f;
+		for (String[] item : dock) {
+			boolean hover = squareButton(c, item[1], dx, hy, a, () -> openEntry(item[0]));
 			if (hover) {
-				hoverLabel = dock.get(i)[2];
-				hoverX = bx + size / 2f;
+				hoverLabel = item[2];
+				hoverX = dx + 14f;
 			}
-			String id = dock.get(i)[0];
-			hits.add(new Hit(bx, dy, size, size, () -> openEntry(id)));
+			dx += 33f;
 		}
 
-		float top = rowTop + 26f + 16f;
+		float close = x + w - 14f - 28f;
+		squareButton(c, "d_x", close, hy, a, this::closeToGame);
+		float edit = close - 33f;
+		if (squareButton(c, "d_layout", edit, hy, a, () -> setExpanded(false))) {
+			hoverLabel = "Edit HUD";
+			hoverX = edit + 14f;
+		}
+		renderProfileButton(c, edit - 8f, hy + 3f, a);
+		c.fill(Math.round(x + 14f), Math.round(y + 48f), Math.round(x + w - 14f), Math.round(y + 48f) + 1, alpha(0x1AFFFFFF, a));
+
+		// filter chips and search
+		float fy = y + 57f;
+		float chipsEnd = renderChips(c, x + 14f, fy, a);
+		float searchW = Math.max(30f, Math.min(200f, x + w - 14f - chipsEnd - 10f));
+		renderSearch(c, x + w - 14f - searchW, fy, searchW, 24f, a, live, -1e4f, 2e4f);
+
+		float top = fy + 24f + 12f;
 		float bottom = y + h - 10f;
 		if (live) {
 			bodyTop = top;
 			bodyBottom = bottom;
 		}
-		clip(c, cx, top - 6f, cw - 1f, bottom - top + 6f);
-		pages(c, cx, cw, top, bottom - top, a, live, true);
+		clip(c, x + 1f, top - 6f, w - 2f, bottom - top + 6f);
+		pages(c, x, w, top, bottom - top, a, live, true);
 		unclip(c);
 
 		if (hoverLabel != null) {
 			Text t = B(hoverLabel);
 			float tipW = tw(t) + 14f;
-			float tx = Math.max(x + 8f, hoverX - tipW / 2f);
-			rect(c, tx, dy - 20f, tipW, 16f, 5f, WHITE, a);
-			text(c, t, tx + 7f, dy - 16f, 0xFF101413, a);
+			float tx = Math.min(x + w - tipW - 8f, hoverX - tipW / 2f);
+			rect(c, tx, hy + 31f, tipW, 16f, 4f, WHITE, a);
+			text(c, t, tx + 7f, hy + 35f, 0xFF101413, a);
 		}
 	}
 
-	/** All + the categories + Features, as shown in the sidebar and the title bar. */
+	/** A square header button; true while the mouse is on it. */
+	private boolean squareButton(DrawContext c, String iconKey, float x, float y, float a, Runnable click) {
+		boolean hover = inside(x, y, 28f, 28f);
+		rect(c, x, y, 28f, 28f, 5f, hover ? 0x2EFFFFFF : 0x14FFFFFF, a);
+		icon(c, iconKey, x + 7.5f, y + 7.5f, 13f, WHITE, a);
+		hits.add(new Hit(x, y, 28f, 28f, click));
+		return hover;
+	}
+
+	/** All + the categories + Features, as shown in the filter row. */
 	private List<String> pillLabels() {
 		List<String> labels = new ArrayList<>();
-		labels.add("All Mods");
+		labels.add("All");
 		for (Cat cat : cats) {
 			labels.add(cat.name());
 		}
@@ -1407,27 +1389,23 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 		return p.cat() == null ? 0 : cats.indexOf(p.cat()) + 1;
 	}
 
-	/** The sidebar's categories; the highlight glides to the active one. */
-	private void renderTabs(DrawContext c, float x, float y, float w, float a) {
+	/** The filter chips; returns where the row ends. */
+	private float renderChips(DrawContext c, float x, float y, float a) {
 		List<String> labels = pillLabels();
 		int active = search.isEmpty() ? tabOf(page()) : 0;
-		float step = 29f;
-		float ay = animTo("tabY", active * step, 14f);
-		rect(c, x, y + ay, w, 26f, 6f, alpha(acc(), 0.16f), a);
-		rect(c, x, y + ay + 6f, 2f, 14f, 1f, acc(), a);
+		float cx = x;
 		for (int i = 0; i < labels.size(); i++) {
-			float ry = y + i * step;
+			Text t = B(labels.get(i));
+			float w = tw(t) + 18f;
 			boolean on = i == active;
-			boolean hover = !on && inside(x, ry, w, 26f);
-			if (hover) {
-				rect(c, x, ry, w, 26f, 6f, HOVER, a);
-			}
-			String key = i == 0 ? "d_layers" : i == labels.size() - 1 ? "d_globe" : cats.get(i - 1).icon();
-			icon(c, key, x + 10f, ry + 7f, 12f, on ? acc() : hover ? WHITE : TEXT_2, a);
-			text(c, B(labels.get(i)), x + 30f, ry + 9f, on || hover ? WHITE : TEXT_2, a);
+			boolean hover = !on && inside(cx, y, w, 24f);
+			rect(c, cx, y, w, 24f, 5f, on ? ON : hover ? 0x24FFFFFF : 0x12FFFFFF, a);
+			text(c, t, cx + 9f, y + 8f, on || hover ? WHITE : TEXT_2, a);
 			int tab = i;
-			hits.add(new Hit(x, ry, w, 26f, () -> showTab(tab)));
+			hits.add(new Hit(cx, y, w, 24f, () -> showTab(tab)));
+			cx += w + 4f;
 		}
+		return cx;
 	}
 
 	private void showTab(int tab) {
@@ -1453,10 +1431,10 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 	/** Module cards: icon tile, switch, name, a line about it. Searching shows the results; All shows every category. */
 	private void renderGrid(DrawContext c, Page p, float x, float pw, float top, float height, float a, boolean live) {
 		float s = Math.min(scroll.getOrDefault(p, 0f), scrollMax.getOrDefault(p, Float.MAX_VALUE));
-		float gx = x + 16f;
-		float gw = pw - 32f;
-		int cols = gw >= 560f ? 4 : 3;
-		float gap = 10f;
+		float gx = x + 14f;
+		float gw = pw - 28f;
+		int cols = gw >= 700f ? 4 : 3;
+		float gap = 9f;
 		float cw = (gw - gap * (cols - 1)) / cols;
 		float chh = TILE_H;
 		float y = top - s;
@@ -1527,14 +1505,13 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 	private void featureCard(DrawContext c, Feature f, float x, float y, float w, float h, float top, float height, float a, boolean live) {
 		boolean hover = live && inside(x, y, w, h) && mouseV >= top && mouseV < top + height;
 		float ht = animTo("feat:" + f.id(), hover ? 1f : 0f, 12f);
-		rect(c, x, y, w, h, 8f, MintisAnim.lerpArgb(0x12FFFFFF, 0x22FFFFFF, ht), a);
-		MintisDraw.strokeRounded(c, x, y, w, h, 8f, 1f, alpha(MintisAnim.lerpArgb(0x17FFFFFF, acc(), ht), a));
-		icon(c, f.icon(), x + (w - 28f) / 2f, y + 18f, 28f, accIcon(), a);
-		Text name = fit(f.name(), true, w - 16f);
-		text(c, name, x + (w - tw(name)) / 2f, y + 58f, WHITE, a);
-		rect(c, x + 6f, y + h - 28f, w - 12f, 22f, 5f, hover ? 0x2EFFFFFF : 0x18FFFFFF, a);
-		Text open = Mo("OPEN");
-		text(c, open, x + (w - tw(open)) / 2f, y + h - 20f, WHITE, a);
+		rect(c, x, y, w, h, 6f, MintisAnim.lerpArgb(0x0EFFFFFF, 0x1CFFFFFF, ht), a);
+		MintisDraw.strokeRounded(c, x, y, w, h, 6f, 1f, alpha(MintisAnim.lerpArgb(0x18FFFFFF, 0x50FFFFFF, ht), a));
+		text(c, fit(f.name(), true, w - 18f), x + 9f, y + 9f, WHITE, a);
+		icon(c, f.icon(), x + (w - 32f) / 2f, y + 32f, 32f, hover ? WHITE : TEXT_1, a);
+		rect(c, x + 7f, y + h - 28f, w - 14f, 21f, 4f, hover ? ON : OFF, a);
+		Text open = B("Open");
+		text(c, open, x + (w - tw(open)) / 2f, y + h - 21f, WHITE, a);
 		hit(live, top, height, x, y, w, h, () -> openEntry(f.id()));
 	}
 
@@ -1567,37 +1544,33 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 		boolean hover = live && inside(x, y, w, h) && mouseV >= top && mouseV < top + height;
 		float ht = animTo("card:" + m.id(), hover ? 1f : 0f, 12f);
 		float et = animTo("cardsw:" + m.id(), on ? 1f : 0f, 10f);
-		rect(c, x, y, w, h, 8f, MintisAnim.lerpArgb(0x12FFFFFF, 0x22FFFFFF, ht), a);
-		MintisDraw.strokeRounded(c, x, y, w, h, 8f, 1f, alpha(MintisAnim.lerpArgb(0x17FFFFFF, acc(), Math.max(ht, et * 0.45f)), a));
-		moduleIcon(c, m, x + (w - 28f) / 2f, y + 14f, 28f, on ? accIcon() : TEXT_2, a);
+		rect(c, x, y, w, h, 6f, MintisAnim.lerpArgb(0x0EFFFFFF, 0x1CFFFFFF, ht), a);
+		MintisDraw.strokeRounded(c, x, y, w, h, 6f, 1f, alpha(MintisAnim.lerpArgb(0x18FFFFFF, 0x50FFFFFF, ht), a));
+
+		// name top-left, favourite top-right, big icon in the middle
+		text(c, fit(m.displayName(), true, w - 34f), x + 9f, y + 9f, WHITE, a);
 		boolean pinned = QuickToggles.isFavorite(m.id());
-		float px = x + w - 24f;
-		if (pinned || hover) {
-			boolean ph = live && inside(px, y + 4f, 22f, 22f);
-			icon(c, pinned ? "d_pin_on" : "d_pin", px + 5f, y + 8f, 12f, pinned ? (ph ? TEXT_2 : WHITE) : ph ? WHITE : TEXT_3, a);
-		}
-		Text name = fit(m.displayName(), true, w - 14f);
-		text(c, name, x + (w - tw(name)) / 2f, y + 50f, WHITE, a);
+		float px = x + w - 23f;
+		boolean ph = live && inside(px, y + 3f, 20f, 20f);
+		icon(c, pinned ? "d_pin_on" : "d_pin", px + 5f, y + 7f, 11f, pinned ? acc() : ph ? WHITE : 0x55FFFFFF, a);
+		moduleIcon(c, m, x + (w - 32f) / 2f, y + 32f, 32f, on ? WHITE : TEXT_2, a);
 
-		// Options strip (the whole upper card opens the settings too)
-		float oy = y + h - 48f;
-		rect(c, x + 6f, oy, w - 12f, 18f, 5f, 0x38000000, a);
-		Text opt = Mo("OPTIONS");
-		float ox = x + (w - tw(opt) - 14f) / 2f;
-		icon(c, "d_sliders", ox, oy + 4f, 10f, TEXT_2, a);
-		text(c, opt, ox + 14f, oy + 6f, TEXT_2, a);
-
-		// Enabled / Disabled button
-		float by = y + h - 27f;
-		boolean bh = live && inside(x + 6f, by, w - 12f, 21f) && mouseV >= top && mouseV < top + height;
-		int fill = MintisAnim.lerpArgb(OFF, acc(), et);
-		rect(c, x + 6f, by, w - 12f, 21f, 5f, bh ? MintisAnim.lerpArgb(fill, WHITE, 0.1f) : fill, a);
-		Text state = B(on ? "ENABLED" : "DISABLED");
-		text(c, state, x + (w - tw(state)) / 2f, by + 7f, on ? onAcc() : TEXT_2, a);
+		// settings square + Enabled / Disabled
+		float by = y + h - 28f;
+		boolean gh = live && inside(x + 7f, by, 21f, 21f) && mouseV >= top && mouseV < top + height;
+		rect(c, x + 7f, by, 21f, 21f, 4f, gh ? 0x38FFFFFF : OFF, a);
+		icon(c, "d_sliders", x + 12f, by + 5f, 11f, gh ? WHITE : TEXT_2, a);
+		float sx = x + 32f;
+		float sw = w - 39f;
+		boolean bh = live && inside(sx, by, sw, 21f) && mouseV >= top && mouseV < top + height;
+		int fill = MintisAnim.lerpArgb(OFF, ON, et);
+		rect(c, sx, by, sw, 21f, 4f, bh ? MintisAnim.lerpArgb(fill, WHITE, 0.1f) : fill, a);
+		Text state = B(on ? "Enabled" : "Disabled");
+		text(c, state, sx + (sw - tw(state)) / 2f, by + 7f, on ? WHITE : TEXT_2, a);
 
 		hit(live, top, height, x, y, w, h, () -> go(new Page(Kind.MODULE, catOf(m), m)));
-		hit(live, top, height, px, y + 4f, 22f, 22f, () -> QuickToggles.setFavorite(m.id(), !pinned));
-		hit(live, top, height, x + 6f, by, w - 12f, 21f, () -> QuickToggles.toggle(m));
+		hit(live, top, height, px, y + 3f, 20f, 20f, () -> QuickToggles.setFavorite(m.id(), !pinned));
+		hit(live, top, height, sx, by, sw, 21f, () -> QuickToggles.toggle(m));
 	}
 
 	// ---- header: profile dropdown
@@ -2465,8 +2438,7 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 			return;
 		}
 		boolean forced = Boolean.getBoolean("mintis.rshiftTour");
-		if (!forced && (DrawerPrefs.toured() || explicitOpen || stack.size() != 1 || System.getProperty("mintis.drawerTour") != null
-				|| System.getProperty("mintis.screenshotTour") != null || Boolean.getBoolean("mintis.drawerBench"))) {
+		if (!forced) {   // the old tour walked through the side panel, which the hub replaced
 			tourChecked = true;
 			return;
 		}
@@ -2907,8 +2879,9 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 			resizing = null;
 			dragMoved = false;
 			if (!moved) {
-				// a click, not a drag: its settings in the drawer
+				// a click, not a drag: its settings in the mod menu
 				open = true;
+				setExpanded(true);
 				Page top = page();
 				if (top.kind() != Kind.MODULE || top.module() != hud) {
 					go(new Page(Kind.MODULE, catOf(hud), hud));
@@ -3015,7 +2988,7 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 				dropdown = null;
 				profileMenu = false;
 				moreMenu = false;
-			} else if (stack.size() > 1) {
+			} else if (expanded && stack.size() > 1) {
 				search.setLength(0);
 				back();
 			} else {
@@ -3065,6 +3038,7 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 			return true;
 		}
 		search.append(s);
+		setExpanded(true);
 		if (page().kind() != Kind.HOME) {
 			fromPage = page();
 			stack.subList(1, stack.size()).clear();

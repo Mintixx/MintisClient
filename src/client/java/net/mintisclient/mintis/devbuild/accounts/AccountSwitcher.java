@@ -181,7 +181,7 @@ public final class AccountSwitcher {
 		var name = MenuKit.uiBold(user.getUsername());
 		int w = 12 + 6 + MenuKit.width(font, name) + 22;
 		int h = 22;
-		int x = g.getScaledWindowWidth() - 8 - w;
+		int x = 8;
 		int y = 8;
 		// The Play Deck has its own account pill (bottom left) and Rewind in its bar: no corner chips, the list opens
 		// above the pill instead
@@ -206,7 +206,7 @@ public final class AccountSwitcher {
 		if (rewindAvailable()) {
 			var label = MenuKit.ui("Mintis Rewind");
 			int rw = 22 + MenuKit.width(font, label) + 10;
-			int rx = x - 6 - rw;
+			int rx = x + w + 6;
 			float rh = MenuKit.hover("acc-rewind", MenuKit.inside(mouseX, mouseY, rx, y, rw, h));
 			MintisDraw.fillRounded(g, rx, y, rw, h, 8, MintisAnim.lerpArgb(0xB0101015, 0xD01A1A20, rh));
 			MintisDraw.strokeRounded(g, rx, y, rw, h, 8, 0x26FFFFFF);
@@ -217,7 +217,7 @@ public final class AccountSwitcher {
 		}
 		if (status != null && deck == null) {
 			var st = MenuKit.ui(status);
-			MenuKit.text(g, font, st, g.getScaledWindowWidth() - 10 - MenuKit.width(font, st), y + h + 4, switching ? MenuKit.TEXT_2 : MenuKit.RED_TEXT);
+			MenuKit.text(g, font, st, 10, y + h + 4, switching ? MenuKit.TEXT_2 : MenuKit.RED_TEXT);
 		}
 		openAnim = MintisAnim.step(openAnim, open ? 1f : 0f, 1 / 60f * 6f);
 		if (openAnim < 0.02f) {
@@ -226,7 +226,7 @@ public final class AccountSwitcher {
 		// the list
 		List<Account> list = accounts();
 		int lw = Math.max(170, w);
-		x = g.getScaledWindowWidth() - 8 - lw; // the list hangs from the right edge
+		x = 8; // the list hangs from the left edge
 		if (deck != null) {
 			x = deck[0];
 		}
@@ -683,7 +683,7 @@ public final class AccountSwitcher {
 		var name = MenuKit.uiBold(user.getName());
 		int w = 12 + 6 + MenuKit.width(font, name) + 22;
 		int h = 22;
-		int x = g.guiWidth() - 8 - w;
+		int x = 8;
 		int y = 8;
 		// The Play Deck has its own account pill (bottom left) and Rewind in its bar: no corner chips, the list opens
 		// above the pill instead
@@ -708,7 +708,7 @@ public final class AccountSwitcher {
 		if (rewindAvailable()) {
 			var label = MenuKit.ui("Mintis Rewind");
 			int rw = 22 + MenuKit.width(font, label) + 10;
-			int rx = x - 6 - rw;
+			int rx = x + w + 6;
 			float rh = MenuKit.hover("acc-rewind", MenuKit.inside(mouseX, mouseY, rx, y, rw, h));
 			MintisDraw.fillRounded(g, rx, y, rw, h, 8, MintisAnim.lerpArgb(0xB0101015, 0xD01A1A20, rh));
 			MintisDraw.strokeRounded(g, rx, y, rw, h, 8, 0x26FFFFFF);
@@ -719,7 +719,7 @@ public final class AccountSwitcher {
 		}
 		if (status != null && deck == null) {
 			var st = MenuKit.ui(status);
-			MenuKit.text(g, font, st, g.guiWidth() - 10 - MenuKit.width(font, st), y + h + 4, switching ? MenuKit.TEXT_2 : MenuKit.RED_TEXT);
+			MenuKit.text(g, font, st, 10, y + h + 4, switching ? MenuKit.TEXT_2 : MenuKit.RED_TEXT);
 		}
 		openAnim = MintisAnim.step(openAnim, open ? 1f : 0f, 1 / 60f * 6f);
 		if (openAnim < 0.02f) {
@@ -728,7 +728,7 @@ public final class AccountSwitcher {
 		// the list
 		List<Account> list = accounts();
 		int lw = Math.max(170, w);
-		x = g.guiWidth() - 8 - lw; // the list hangs from the right edge
+		x = 8; // the list hangs from the left edge
 		if (deck != null) {
 			x = deck[0];
 		}

@@ -74,6 +74,8 @@ public final class TitleMenu {
 	/** While the Play Deck shows: where its account pill is ({x, y}) - the account list opens above it. */
 	public static int[] deckAccountAnchor;
 	private static HotspotButton accountPill;
+	private static HotspotButton modsSpot;
+	private static HotspotButton lockerSpot;
 	private static HotspotButton storeRow;
 	private static HotspotButton jumpCard;
 	/** Easter egg: the logo, clicked 10 times, turns gold for the session. */
@@ -135,7 +137,11 @@ public final class TitleMenu {
 		discoverRow = new HotspotButton(Text.literal("Discover"),
 				() -> client.setScreen(net.mintisclient.mintis.client.gui.WorldHostScreen.discover(screen)));
 		logoSpot = new HotspotButton(Text.literal("Mintis"), TitleMenu::logoClicked);
-		List<ClickableWidget> out = new ArrayList<>(List.of(storeRow, jumpCard, storeCard, friends, discoverRow, accountPill, logoSpot));
+		modsSpot = new HotspotButton(Text.literal("Mods"),
+				() -> client.setScreen(new net.mintisclient.mintis.client.gui.drawer.MintisDrawerScreen().full()));
+		lockerSpot = new HotspotButton(Text.literal("Cosmetics"),
+				() -> client.setScreen(net.mintisclient.mintis.client.gui.CapeEquipScreen.open(screen, 1)));
+		List<ClickableWidget> out = new ArrayList<>(List.of(modsSpot, lockerSpot, storeRow, jumpCard, storeCard, friends, discoverRow, accountPill, logoSpot));
 		PROXIES.clear();
 		for (String key : MAIN_KEYS) {
 			if (!key.startsWith("$")) {
@@ -367,7 +373,7 @@ public final class TitleMenu {
 		// Mintis+ Customize: alignment, free offsets per part, word size/font/colours and button style (ScreenLook).
 		ScreenLook.Title look = ScreenLook.title();
 		if (deck(look)) {
-			renderDeck(context, renderer, width, height, mouseX, mouseY, env, byKey, modsRow, modRows, icons, essential, open);
+			renderHome(context, renderer, width, height, mouseX, mouseY, env, byKey, modsRow, modRows, icons, open);
 			return;
 		}
 		String align = look.align;
@@ -606,6 +612,109 @@ public final class TitleMenu {
 	}
 
 	private record Segment(ClickableWidget widget, String label, String icon) {
+	}
+
+	/** The main menu: logo and name, Singleplayer and Multiplayer, a row of icons; quit in the top-right corner. */
+	private static void renderHome(DrawContext context, TextRenderer renderer, int width, int height, int mouseX, int mouseY, Env env,
+			Map<String, ClickableWidget> byKey, Row modsRow, List<Row> modRows, List<Icon> icons, float open) {
+		for (HotspotButton unused : new HotspotButton[] {storeRow, storeCard, jumpCard, friends, discoverRow}) {
+			unused.place(0, 0, 0, 0, false);
+		}
+		List<ClickableWidget> wide = new ArrayList<>();
+		for (String key : List.of("menu.singleplayer", "menu.multiplayer")) {
+			if (byKey.containsKey(key)) {
+				wide.add(byKey.get(key));
+			}
+		}
+		// other mods' own entries (Mod Menu, replays...) keep a labelled button
+		if (modsRow != null) {
+			wide.add(modsRow.widget());
+		}
+		for (Row row : modRows) {
+			wide.add(row.widget());
+		}
+
+		int bw = Math.min(240, width - 40);
+		int bh = height < 260 ? 17 : 21;
+		int logo = clamp(Math.round(height * 0.22f), 36, 76);
+		int block = logo + 34 + wide.size() * (bh + 5);
+		int y = Math.max(8, (height - block - 40) / 2);
+		int x = (width - bw) / 2;
+
+		slideIn(context, open, 0, "center");
+		MenuKit.logo(context, (width - logo) / 2, y, logo);
+		Text brand = MenuKit.display("MINTIS CLIENT");
+		MenuKit.text(context, renderer, brand, (width - MenuKit.width(renderer, brand)) / 2, y + logo + 8, 0xFFFFFFFF);
+		context.getMatrices().popMatrix();
+		y += logo + 34;
+
+		int step = 1;
+		for (ClickableWidget widget : wide) {
+			deckPlace(widget, x, y, bw, bh);
+			float hover = MenuKit.hover(widget, widget.active && hovered(mouseX, mouseY, widget));
+			slideIn(context, open, step++, "center");
+			MintisDraw.fillRounded(context, x, y, bw, bh, 4, MintisAnim.lerpArgb(0x66101315, 0x99242A2C, hover));
+			MintisDraw.strokeRounded(context, x, y, bw, bh, 4, MintisAnim.lerpArgb(0x33FFFFFF, MenuKit.accent(), hover));
+			String words = widget.getMessage().getString().toUpperCase(java.util.Locale.ROOT);
+			spaced(context, renderer, words, x + bw / 2, y + (bh - MenuKit.H_UI) / 2, widget.active ? 0xFFFFFFFF : 0xFF77777E, bw - 12);
+			context.getMatrices().popMatrix();
+			y += bh + 5;
+		}
+
+		// ---- the icon row ----
+		List<Icon> bar = new ArrayList<>();
+		bar.add(new Icon(modsSpot, "grid"));
+		bar.add(new Icon(lockerSpot, "d_shirt"));
+		if (byKey.containsKey("menu.options")) {
+			bar.add(new Icon(byKey.get("menu.options"), "settings"));
+		}
+		if (byKey.containsKey("menu.online")) {
+			bar.add(new Icon(byKey.get("menu.online"), "globe"));
+		}
+		bar.addAll(icons);
+		int size = 22;
+		int ix = (width - bar.size() * (size + 6) + 6) / 2;
+		int iy = height - size - 22;
+		slideIn(context, open, step++, "center");
+		for (Icon icon : bar) {
+			ClickableWidget widget = icon.widget();
+			env.undraw(widget);
+			deckPlace(widget, ix, iy, size, size);
+			drawIconButton(context, ix, iy, size, icon.key(), MenuKit.hover(widget, widget.active && hovered(mouseX, mouseY, widget)), widget.active);
+			ix += size + 6;
+		}
+		context.getMatrices().popMatrix();
+
+		// ---- quit, top-right ----
+		ClickableWidget quit = byKey.get("menu.quit");
+		if (quit != null) {
+			deckPlace(quit, width - 28, 8, 20, 20);
+			drawIconButton(context, width - 28, 8, 20, "d_x", MenuKit.hover(quit, hovered(mouseX, mouseY, quit)), true);
+		}
+
+		String version = VERSION.contains("+") ? VERSION.substring(0, VERSION.indexOf('+')) : VERSION;
+		String mc = FabricLoader.getInstance().getModContainer("minecraft").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
+		MenuKit.text(context, renderer, MenuKit.ui("Mintis Client " + version + " (" + mc + ")"), 4, height - 11, 0x99FFFFFF);
+	}
+
+	/** Centred capitals with air between the letters; falls back to plain text when that would not fit. */
+	private static void spaced(DrawContext context, TextRenderer renderer, String words, int centre, int y, int color, int maxWidth) {
+		int gap = 3;
+		int total = -gap;
+		for (int i = 0; i < words.length(); i++) {
+			total += MenuKit.width(renderer, MenuKit.uiBold(words.substring(i, i + 1))) + gap;
+		}
+		if (total > maxWidth) {
+			Text plain = MenuKit.fit(renderer, MenuKit.uiBold(words), maxWidth);
+			MenuKit.text(context, renderer, plain, centre - MenuKit.width(renderer, plain) / 2, y, color);
+			return;
+		}
+		int x = centre - total / 2;
+		for (int i = 0; i < words.length(); i++) {
+			Text letter = MenuKit.uiBold(words.substring(i, i + 1));
+			MenuKit.text(context, renderer, letter, x, y, color);
+			x += MenuKit.width(renderer, letter) + gap;
+		}
 	}
 
 	/** A main menu button as the deck clicks it (with Essential: our proxy, the real one stays its anchor). */
