@@ -1,5 +1,6 @@
 package net.mintisclient.mintis.client.gui.title;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
@@ -231,8 +232,15 @@ public final class MenuKit {
 	public static boolean goldLogo;
 	private static final Identifier LOGO_GOLD = Identifier.of("mintis-client", "textures/icon/logo_gold.png");
 
+	/** The logo file closest above the size it is shown at, so it is never shrunk far (which makes jagged edges). */
+	public static Identifier logoFor(float guiSize) {
+		double px = guiSize * MinecraftClient.getInstance().getWindow().getScaleFactor();
+		return px <= 96 ? Identifier.of("mintis-client", "textures/icon/logo_128.png")
+				: px <= 192 ? Identifier.of("mintis-client", "textures/icon/logo_256.png") : LOGO;
+	}
+
 	public static void logo(DrawContext context, int x, int y, int size) {
-		context.drawTexture(RenderPipelines.GUI_TEXTURED, goldLogo ? LOGO_GOLD : LOGO, x, y, 0f, 0f, size, size, 500, 500, 500, 500);
+		context.drawTexture(RenderPipelines.GUI_TEXTURED, goldLogo ? LOGO_GOLD : logoFor(size), x, y, 0f, 0f, size, size, 500, 500, 500, 500);
 	}
 
 	public static void icon(DrawContext context, String key, int x, int y, int size, int color) {

@@ -119,11 +119,6 @@ public final class EmoteLockerScreen extends MintisWindow implements net.mintisc
 				status = "Slot " + (selectedSlot + 1) + " cleared";
 			});
 		}
-		button(context, ix, y + 92, 96, "Get more", mouseX, mouseY, () -> {
-			Emotes.setPreview(null);
-			net.mintisclient.mintis.client.gui.store.StoreScreen.showEmotes();
-			this.client.setScreen(new net.mintisclient.mintis.client.gui.store.StoreScreen(this));
-		});
 		MenuKit.text(context, this.textRenderer, MenuKit.fit(this.textRenderer, MenuKit.ui(status), pw - 152), ix, y + 122, MenuKit.TEXT_2);
 
 		// your emotes, then the ones to get

@@ -174,24 +174,10 @@ public final class CapeEquipScreen extends MintisWindow implements net.mintiscli
 
 	@Override
 	protected void renderHeaderExtras(DrawContext context, int mouseX, int mouseY) {
-		Text label = MenuKit.ui("Get more");
-		getMoreW = 8 + 10 + 4 + this.textRenderer.getWidth(label) + 8;
-		getMoreX = headerRight() - getMoreW;
-		int y = windowY + (HEADER_HEIGHT - 18) / 2;
-		boolean hovered = MenuKit.inside(mouseX, mouseY, getMoreX, y, getMoreW, 18);
-		MintisDraw.fillRounded(context, getMoreX, y, getMoreW, 18, 6, hovered ? 0x1AFFFFFF : 0x0DFFFFFF);
-		MintisDraw.strokeRounded(context, getMoreX, y, getMoreW, 18, 6, hovered ? 0x38FFFFFF : 0x17FFFFFF);
-		MenuKit.icon(context, "store", getMoreX + 8, y + 4, 10, hovered ? MenuKit.TEXT : MenuKit.TEXT_2);
-		MenuKit.text(context, this.textRenderer, label, getMoreX + 22, y + 5, hovered ? MenuKit.TEXT : MenuKit.TEXT_2);
 	}
 
 	@Override
 	protected boolean headerClick(int mouseX, int mouseY) {
-		int y = windowY + (HEADER_HEIGHT - 18) / 2;
-		if (MenuKit.inside(mouseX, mouseY, getMoreX, y, getMoreW, 18)) {
-			this.client.setScreen(new net.mintisclient.mintis.client.gui.store.StoreScreen(this));
-			return true;
-		}
 		return false;
 	}
 

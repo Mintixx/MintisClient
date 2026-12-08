@@ -433,7 +433,7 @@ public final class TitleScreenTheme {
 			} else {
 				TITLE_PICTURE.release();
 			}
-			drawPanorama(context, screenWidth, screenHeight);
+			net.mintisclient.mintis.client.gui.MenuBackdrop.draw(context, 0, 0, screenWidth, screenHeight, true);
 			return true;
 		} catch (RuntimeException | LinkageError e) {
 			panoramaFailed = true;

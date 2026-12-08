@@ -15,7 +15,7 @@ import java.nio.file.Path;
  */
 public final class GlassPrefs {
 
-	public static final int DEFAULT_ACCENT = 0xFF3EE6A0;
+	public static final int DEFAULT_ACCENT = 0xFFE53935;
 	public static final int DEFAULT_GLASS = 55;
 	public static final int DEFAULT_BLUR = 70;
 	public static final int DEFAULT_CORNERS = 60;
@@ -71,6 +71,9 @@ public final class GlassPrefs {
 				JsonObject o = new Gson().fromJson(Files.readString(file(), StandardCharsets.UTF_8), JsonObject.class);
 				if (o != null) {
 					accent = o.has("accent") ? o.get("accent").getAsInt() | 0xFF000000 : DEFAULT_ACCENT;
+					if (accent == 0xFF3EE6A0) {
+						accent = DEFAULT_ACCENT;
+					}
 					glass = clamp(o.has("glass") ? o.get("glass").getAsInt() : DEFAULT_GLASS);
 					blur = clamp(o.has("blur") ? o.get("blur").getAsInt() : DEFAULT_BLUR);
 					corners = clamp(o.has("corners") ? o.get("corners").getAsInt() : DEFAULT_CORNERS);
