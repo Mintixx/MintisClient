@@ -1,0 +1,3 @@
+/home/runner/work/MintisClient/MintisClient/src/client/java/net/mintisclient/mintis/client/gui/drawer/MintisDrawerScreen.java:1482: error: incompatible types: possible lossy conversion from long to int
+  /home/runner/work/MintisClient/MintisClient/src/client/java/net/mintisclient/mintis/client/gui/drawer/MintisDrawerScreen.java:1482: error: incompatible types: possible lossy conversion from long to int
+BUILD FAILED in 15s
