@@ -3,10 +3,10 @@ package net.mintisclient.mintis.client.devtools;
 /** Temporary (ui-test branch only): screenshots of the main menu, the Right Shift hub and the mod menu. */
 public final class CiShots {
 
+	private static final long SEED = 8678942899319966093L;
 	private static int ticks;
 	private static int worldTicks;
 	private static String lastScreen = "";
-	private static net.mintisclient.mintis.client.gui.drawer.MintisDrawerScreen drawer;
 
 	private CiShots() {
 	}
@@ -23,36 +23,38 @@ public final class CiShots {
 				return;
 			}
 			if (client.player == null) {
-				if (++ticks == 100) {
-					shot(client, "ci-1-main-menu.png");
-				} else if (ticks == 120) {
+				if (++ticks == 120) {
 					System.out.println("[ci] creating world");
 					client.createIntegratedServerLoader().createAndStart("ci",
 							new net.minecraft.world.level.LevelInfo("ci", net.minecraft.world.GameMode.CREATIVE, false,
 									net.minecraft.world.Difficulty.PEACEFUL, true,
 									new net.minecraft.world.rule.GameRules(net.minecraft.resource.DataConfiguration.SAFE_MODE.enabledFeatures()),
 									net.minecraft.resource.DataConfiguration.SAFE_MODE),
-							net.minecraft.world.gen.GeneratorOptions.createRandom(),
+							new net.minecraft.world.gen.GeneratorOptions(SEED, true, false),
 							net.minecraft.world.gen.WorldPresets::createDemoOptions,
 							client.currentScreen);
 				}
 				return;
 			}
-			switch (++worldTicks) {
-				case 200 -> {
-					drawer = new net.mintisclient.mintis.client.gui.drawer.MintisDrawerScreen();
-					client.setScreen(drawer);
-				}
-				case 260 -> shot(client, "ci-2-right-shift.png");
-				case 265 -> drawer.testExpanded(true);
-				case 310 -> shot(client, "ci-3-mod-menu.png");
-				case 315 -> drawer.testCategory("PvP");
-				case 350 -> shot(client, "ci-4-pvp.png");
-				case 355 -> drawer.testModule("keystrokes");
-				case 390 -> shot(client, "ci-5-settings.png");
-				case 410 -> client.scheduleStop();
-				default -> {
-				}
+			int t = ++worldTicks;
+			if (t == 20) {
+				client.options.hudHidden = true;
+				var net = client.player.networkHandler;
+				net.sendChatCommand("time set 1500");
+				net.sendChatCommand("weather clear 1000000");
+				client.player.getAbilities().flying = true;
+				net.sendChatCommand("tp @s ~ 110 ~ 0 14");
+			}
+			// four directions from the same spot, with time for the chunks to build
+			if (t >= 500 && (t - 500) % 80 == 0 && (t - 500) / 80 < 4) {
+				shot(client, "ci-bg-" + (t - 500) / 80 + ".png");
+			}
+			if (t >= 520 && (t - 520) % 80 == 0 && (t - 520) / 80 < 3) {
+				client.player.getAbilities().flying = true;
+				client.player.networkHandler.sendChatCommand("tp @s ~ 110 ~ " + ((t - 520) / 80 + 1) * 90 + " 14");
+			}
+			if (t == 800) {
+				client.scheduleStop();
 			}
 		});
 		//?}
