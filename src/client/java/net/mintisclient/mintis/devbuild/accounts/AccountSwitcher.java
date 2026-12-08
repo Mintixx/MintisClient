@@ -181,7 +181,8 @@ public final class AccountSwitcher {
 		var name = MenuKit.uiBold(user.getUsername());
 		int w = 12 + 6 + MenuKit.width(font, name) + 22;
 		int h = 22;
-		int x = 8;
+		int right = net.mintisclient.mintis.client.gui.title.TitleMenu.accountRight;
+		int x = right >= 0 ? right - w : 8;
 		int y = 8;
 		// The Play Deck has its own account pill (bottom left) and Rewind in its bar: no corner chips, the list opens
 		// above the pill instead
@@ -206,7 +207,7 @@ public final class AccountSwitcher {
 		if (rewindAvailable()) {
 			var label = MenuKit.ui("Mintis Rewind");
 			int rw = 22 + MenuKit.width(font, label) + 10;
-			int rx = x + w + 6;
+			int rx = right >= 0 ? x - rw - 6 : x + w + 6;
 			float rh = MenuKit.hover("acc-rewind", MenuKit.inside(mouseX, mouseY, rx, y, rw, h));
 			MintisDraw.fillRounded(g, rx, y, rw, h, 8, MintisAnim.lerpArgb(0xB0101015, 0xD01A1A20, rh));
 			MintisDraw.strokeRounded(g, rx, y, rw, h, 8, 0x26FFFFFF);
@@ -226,7 +227,7 @@ public final class AccountSwitcher {
 		// the list
 		List<Account> list = accounts();
 		int lw = Math.max(170, w);
-		x = 8; // the list hangs from the left edge
+		x = right >= 0 ? right - lw : 8; // the list hangs from the chip
 		if (deck != null) {
 			x = deck[0];
 		}
@@ -683,7 +684,8 @@ public final class AccountSwitcher {
 		var name = MenuKit.uiBold(user.getName());
 		int w = 12 + 6 + MenuKit.width(font, name) + 22;
 		int h = 22;
-		int x = 8;
+		int right = net.mintisclient.mintis.client.gui.title.TitleMenu.accountRight;
+		int x = right >= 0 ? right - w : 8;
 		int y = 8;
 		// The Play Deck has its own account pill (bottom left) and Rewind in its bar: no corner chips, the list opens
 		// above the pill instead
@@ -708,7 +710,7 @@ public final class AccountSwitcher {
 		if (rewindAvailable()) {
 			var label = MenuKit.ui("Mintis Rewind");
 			int rw = 22 + MenuKit.width(font, label) + 10;
-			int rx = x + w + 6;
+			int rx = right >= 0 ? x - rw - 6 : x + w + 6;
 			float rh = MenuKit.hover("acc-rewind", MenuKit.inside(mouseX, mouseY, rx, y, rw, h));
 			MintisDraw.fillRounded(g, rx, y, rw, h, 8, MintisAnim.lerpArgb(0xB0101015, 0xD01A1A20, rh));
 			MintisDraw.strokeRounded(g, rx, y, rw, h, 8, 0x26FFFFFF);
@@ -728,7 +730,7 @@ public final class AccountSwitcher {
 		// the list
 		List<Account> list = accounts();
 		int lw = Math.max(170, w);
-		x = 8; // the list hangs from the left edge
+		x = right >= 0 ? right - lw : 8; // the list hangs from the chip
 		if (deck != null) {
 			x = deck[0];
 		}

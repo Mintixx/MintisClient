@@ -55,7 +55,7 @@ public final class CiShots {
 				client.getWindow().setWindowedSize(1920, 1080);
 			}
 			// background candidates: low over the land, looking slightly down, long after the chunks arrived
-			for (int i = 0; i < 4; i++) {
+			for (int i = 0; i < 0; i++) {
 				if (t == 40 + i * 600) {
 					client.player.getAbilities().flying = true;
 					client.player.networkHandler.sendChatCommand("tp @s ~ " + (i < 2 ? 92 : 80) + " ~ " + (i % 2 == 0 ? 20 : 300) + " 20");
@@ -64,7 +64,7 @@ public final class CiShots {
 					shot(client, "ci-bg-" + i + ".png");
 				}
 			}
-			int u = t - 2420;
+			int u = t - 200;
 			switch (u) {
 				case 0 -> {
 					client.options.hudHidden = false;

@@ -73,6 +73,8 @@ public final class TitleMenu {
 
 	/** While the Play Deck shows: where its account pill is ({x, y}) - the account list opens above it. */
 	public static int[] deckAccountAnchor;
+	/** Where the account chip ends (top right of the home layout), or -1 for its default corner. */
+	public static int accountRight = -1;
 	private static HotspotButton accountPill;
 	private static HotspotButton modsSpot;
 	private static HotspotButton lockerSpot;
@@ -240,6 +242,7 @@ public final class TitleMenu {
 	private static void renderMenu(DrawContext context, int width, int height, int mouseX, int mouseY, Env env) {
 		net.mintisclient.mintis.client.sound.MintisUiSounds.gameLoaded();
 		deckAccountAnchor = null;
+		accountRight = -1;
 		if (logoSpot != null) {
 			logoSpot.place(0, 0, 0, 0, false);
 		}
@@ -641,7 +644,7 @@ public final class TitleMenu {
 
 		// every size comes from the window, so nothing can leave the screen
 		int top = 34;
-		int bottom = height - 40;
+		int bottom = height - 50;
 		int logo = clamp(Math.round(height * 0.09f), 18, 30);
 		int gap = height < 300 ? 3 : 5;
 		int bh = clamp((bottom - top - logo - 14) / Math.max(1, column.size()) - gap, 12, 19);
@@ -657,7 +660,7 @@ public final class TitleMenu {
 		int lx = (width - logo - 6 - nameW) / 2;
 		MenuKit.logo(context, lx, y, logo);
 		MenuKit.text(context, renderer, first, lx + logo + 6, y + (logo - MenuKit.H_DISPLAY) / 2, 0xFFFFFFFF);
-		MenuKit.text(context, renderer, second, lx + logo + 6 + MenuKit.width(renderer, first), y + (logo - MenuKit.H_UI) / 2, 0xFFFFFFFF);
+		MenuKit.text(context, renderer, second, lx + logo + 6 + MenuKit.width(renderer, first), y + (logo - MenuKit.H_DISPLAY) / 2, 0xFFFFFFFF);
 		context.getMatrices().popMatrix();
 		y += logo + 14;
 
@@ -687,18 +690,12 @@ public final class TitleMenu {
 			bar.add(new Icon(byKey.get("menu.online"), "globe"));
 		}
 		bar.addAll(icons);
-		int size = 20;
+		int size = 22;
 		int margin = clamp(width / 40, 6, 20);
 		int ix = width - margin - bar.size() * (size + 4) + 4;
 		int iy = 8;
 		slideIn(context, open, step++, "center");
-		var session = MinecraftClient.getInstance().getSession();
-		Text who = MenuKit.fit(renderer, MenuKit.uiBold(session.getUsername()), 80);
-		int pillW = MenuKit.width(renderer, who) + 28;
-		int px = ix - 4 - pillW;
-		MintisDraw.fillRounded(context, px, iy, pillW, size, 4, 0xE61C1D21);
-		net.mintisclient.mintis.client.gui.PlayerHeads.draw(context, String.valueOf(session.getUuidOrNull()), session.getUsername(), px + 4, iy + 4, 12);
-		MenuKit.text(context, renderer, who, px + 21, iy + (size - MenuKit.H_UI) / 2, 0xFFFFFFFF);
+		accountRight = ix - 4;   // the account switcher draws its chip here
 		for (Icon icon : bar) {
 			ClickableWidget widget = icon.widget();
 			env.undraw(widget);
@@ -714,7 +711,7 @@ public final class TitleMenu {
 			env.undraw(quit);
 			Text words = MenuKit.uiBold("QUIT GAME");
 			int qw = MenuKit.width(renderer, words) + 24;
-			int qy = height - 34;
+			int qy = height - 44;
 			deckPlace(quit, (width - qw) / 2, qy, qw, 16);
 			boolean over = hovered(mouseX, mouseY, quit);
 			MenuKit.text(context, renderer, words, (width - qw) / 2 + 12, qy + 4, over ? 0xFFF04A45 : 0xFFE53935);
@@ -722,7 +719,7 @@ public final class TitleMenu {
 		String version = VERSION.contains("+") ? VERSION.substring(0, VERSION.indexOf('+')) : VERSION;
 		String mc = FabricLoader.getInstance().getModContainer("minecraft").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
 		Text line = MenuKit.ui("Mintis Client " + version + " (" + mc + ")");
-		MenuKit.text(context, renderer, line, (width - MenuKit.width(renderer, line)) / 2, height - 13, 0xFF9A9CA3);
+		MenuKit.text(context, renderer, line, (width - MenuKit.width(renderer, line)) / 2, height - 24, 0xFF9A9CA3);
 	}
 
 	/** A main menu button as the deck clicks it (with Essential: our proxy, the real one stays its anchor). */
