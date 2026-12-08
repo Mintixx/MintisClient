@@ -12,7 +12,6 @@ import net.minecraft.client.gui.screen.Screen;
 import net.mintisclient.mintis.client.gui.FriendsScreen;
 import net.mintisclient.mintis.client.gui.WaypointsScreen;
 import net.mintisclient.mintis.client.gui.store.OwnerScreen;
-import net.mintisclient.mintis.client.gui.store.StoreScreen;
 import net.mintisclient.mintis.client.modules.qol.FlySpeedModule;
 import net.mintisclient.mintis.client.network.SocialClient;
 import net.mintisclient.mintis.client.network.StoreClient;
@@ -215,10 +214,6 @@ public final class MintisCommands {
 										})))))
 				.then(ClientCmd.literal("owner").requires(s -> StoreClient.isOwner()).executes(context -> {
 					openLater(() -> new OwnerScreen(null));
-					return 1;
-				}))
-				.then(ClientCmd.literal("store").executes(context -> {
-					openLater(() -> new StoreScreen(null));
 					return 1;
 				}))
 				// testers who only use the mod jar: the test plan and reports (TesterScreen; tells everyone else how to become one)

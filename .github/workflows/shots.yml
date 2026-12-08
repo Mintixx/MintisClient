@@ -21,9 +21,9 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew ":1.21.11:classes" ":1.21.11:downloadAssets" -q
-          for d in versions/1.21.11/run run; do mkdir -p $d; printf 'onboardAccessibility:false\nguiScale:2\nnarrator:0\nskipMultiplayerWarning:true\npauseOnLostFocus:false\nrenderDistance:14\n' > $d/options.txt; done
+          for d in versions/1.21.11/run run; do mkdir -p $d; printf 'onboardAccessibility:false\nguiScale:2\nnarrator:0\nskipMultiplayerWarning:true\npauseOnLostFocus:false\nrenderDistance:16\n' > $d/options.txt; done
           mkdir -p shots
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 1200 xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew ":1.21.11:runClient" --args="--width 1920 --height 1080" > shots/game.log 2>&1 || true
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 1200 xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew ":1.21.11:runClient" --args="--width 1280 --height 720" > shots/game.log 2>&1 || true
           find . -path "*screenshots/ci-*.png" -exec cp {} shots/ \;
       - name: Save to this branch
         if: always()

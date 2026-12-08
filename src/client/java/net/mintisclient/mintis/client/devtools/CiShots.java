@@ -1,12 +1,12 @@
 package net.mintisclient.mintis.client.devtools;
 
-/** Temporary (ui-test branch only): screenshots of the main menu, the Right Shift hub and the mod menu. */
+/** Temporary (ui-test branch only): screenshots of the menus at several window sizes. */
 public final class CiShots {
 
-	private static final long SEED = 8678942899319966093L;
 	private static int ticks;
 	private static int worldTicks;
 	private static String lastScreen = "";
+	private static net.mintisclient.mintis.client.gui.drawer.MintisDrawerScreen drawer;
 
 	private CiShots() {
 	}
@@ -23,38 +23,73 @@ public final class CiShots {
 				return;
 			}
 			if (client.player == null) {
-				if (++ticks == 120) {
-					System.out.println("[ci] creating world");
-					client.createIntegratedServerLoader().createAndStart("ci",
-							new net.minecraft.world.level.LevelInfo("ci", net.minecraft.world.GameMode.CREATIVE, false,
-									net.minecraft.world.Difficulty.PEACEFUL, true,
-									new net.minecraft.world.rule.GameRules(net.minecraft.resource.DataConfiguration.SAFE_MODE.enabledFeatures()),
-									net.minecraft.resource.DataConfiguration.SAFE_MODE),
-							new net.minecraft.world.gen.GeneratorOptions(SEED, true, false),
-							net.minecraft.world.gen.WorldPresets::createDemoOptions,
-							client.currentScreen);
+				switch (++ticks) {
+					case 100 -> shot(client, "ci-title-720.png");
+					case 110 -> client.getWindow().setWindowedSize(854, 480);
+					case 160 -> shot(client, "ci-title-480.png");
+					case 170 -> client.setScreen(new net.mintisclient.mintis.client.gui.drawer.MintisDrawerScreen().cosmetics());
+					case 230 -> shot(client, "ci-title-cosmetics-480.png");
+					case 240 -> client.getWindow().setWindowedSize(1280, 720);
+					case 270 -> {
+						client.setScreen(new net.minecraft.client.gui.screen.TitleScreen());
+						System.out.println("[ci] creating world");
+						client.createIntegratedServerLoader().createAndStart("ci",
+								new net.minecraft.world.level.LevelInfo("ci", net.minecraft.world.GameMode.CREATIVE, false,
+										net.minecraft.world.Difficulty.PEACEFUL, true,
+										new net.minecraft.world.rule.GameRules(net.minecraft.resource.DataConfiguration.SAFE_MODE.enabledFeatures()),
+										net.minecraft.resource.DataConfiguration.SAFE_MODE),
+								new net.minecraft.world.gen.GeneratorOptions(8678942899319966093L, true, false),
+								net.minecraft.world.gen.WorldPresets::createDemoOptions,
+								client.currentScreen);
+					}
+					default -> {
+					}
 				}
 				return;
 			}
 			int t = ++worldTicks;
 			if (t == 20) {
 				client.options.hudHidden = true;
-				var net = client.player.networkHandler;
-				net.sendChatCommand("time set 1500");
-				net.sendChatCommand("weather clear 1000000");
-				client.player.getAbilities().flying = true;
-				net.sendChatCommand("tp @s ~ 110 ~ 0 14");
+				client.player.networkHandler.sendChatCommand("time set 2500");
+				client.player.networkHandler.sendChatCommand("weather clear 1000000");
+				client.getWindow().setWindowedSize(1920, 1080);
 			}
-			// four directions from the same spot, with time for the chunks to build
-			if (t >= 500 && (t - 500) % 80 == 0 && (t - 500) / 80 < 4) {
-				shot(client, "ci-bg-" + (t - 500) / 80 + ".png");
+			// background candidates: low over the land, looking slightly down, long after the chunks arrived
+			for (int i = 0; i < 4; i++) {
+				if (t == 40 + i * 600) {
+					client.player.getAbilities().flying = true;
+					client.player.networkHandler.sendChatCommand("tp @s ~ " + (i < 2 ? 92 : 80) + " ~ " + (i % 2 == 0 ? 20 : 300) + " 20");
+				}
+				if (t == 600 + i * 600) {
+					shot(client, "ci-bg-" + i + ".png");
+				}
 			}
-			if (t >= 520 && (t - 520) % 80 == 0 && (t - 520) / 80 < 3) {
-				client.player.getAbilities().flying = true;
-				client.player.networkHandler.sendChatCommand("tp @s ~ 110 ~ " + ((t - 520) / 80 + 1) * 90 + " 14");
-			}
-			if (t == 800) {
-				client.scheduleStop();
+			int u = t - 2420;
+			switch (u) {
+				case 0 -> {
+					client.options.hudHidden = false;
+					client.getWindow().setWindowedSize(1280, 720);
+				}
+				case 40 -> {
+					drawer = new net.mintisclient.mintis.client.gui.drawer.MintisDrawerScreen();
+					client.setScreen(drawer);
+				}
+				case 100 -> shot(client, "ci-hub.png");
+				case 105 -> drawer.testExpanded(true);
+				case 160 -> shot(client, "ci-grid-720.png");
+				case 165 -> drawer.testModule("keystrokes");
+				case 220 -> shot(client, "ci-settings-720.png");
+				case 225 -> drawer.cosmetics();
+				case 280 -> shot(client, "ci-cosmetics-720.png");
+				case 285 -> client.getWindow().setWindowedSize(854, 480);
+				case 340 -> shot(client, "ci-cosmetics-480.png");
+				case 345 -> drawer.testHome();
+				case 400 -> shot(client, "ci-grid-480.png");
+				case 405 -> drawer.testModule("keystrokes");
+				case 460 -> shot(client, "ci-settings-480.png");
+				case 480 -> client.scheduleStop();
+				default -> {
+				}
 			}
 		});
 		//?}

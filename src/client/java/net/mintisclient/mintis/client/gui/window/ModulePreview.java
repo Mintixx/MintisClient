@@ -61,11 +61,7 @@ public final class ModulePreview {
 
 	/** The box behind a drawn preview: a calm sky-and-grass backdrop, like a bit of the game. */
 	public static void backdrop(DrawContext context, int x, int y, int w, int h) {
-		int horizon = y + h * 58 / 100;
-		MintisDraw.fillRoundedGradient(context, x, y, w, horizon - y + 4, 8, 0xFF5B7FA8, 0xFF8FB0CF);
-		context.fill(x, horizon, x + w, y + h - 8, 0xFF4F6B3A);
-		MintisDraw.fillRoundedGradient(context, x, y + h - 12, w, 12, 8, 0xFF46612F, 0xFF3C522C);
-		context.fill(x, horizon, x + w, horizon + 1, 0xFF5E7D45);
+		net.mintisclient.mintis.client.gui.MenuBackdrop.draw(context, x, y, w, h, false);
 	}
 
 	/** Draws a HUD module's element centred in the box, as large as fits (up to 2x). */
