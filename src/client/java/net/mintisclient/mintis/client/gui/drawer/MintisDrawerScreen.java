@@ -1490,6 +1490,13 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 		Text chip = B("Capes");
 		rect(c, gx, top, tw(chip) + 18f, 22f, 4f, ON, a);
 		text(c, chip, gx + 9f, top + 7f, WHITE, a);
+		// wings, hats, auras and emotes are in the locker
+		Text more = B("Wings, hats & more");
+		float mx = gx + tw(chip) + 23f;
+		boolean overMore = live && inside(mx, top, tw(more) + 18f, 22f);
+		rect(c, mx, top, tw(more) + 18f, 22f, 4f, overMore ? UiTokens.CARD_BG_HOVER : UiTokens.INPUT_BG, a);
+		text(c, more, mx + 9f, top + 7f, UiTokens.TEXT_MUTED, a);
+		hit(live, top, 22f, mx, top, tw(more) + 18f, 22f, () -> openEntry("skins"));
 
 		var capes = new ArrayList<>(net.mintisclient.mintis.client.cosmetics.CapeManager.library().values());
 		String worn = net.mintisclient.mintis.client.cosmetics.CapeManager.equipped().map(d -> d.id()).orElse("");
