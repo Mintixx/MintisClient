@@ -1479,7 +1479,7 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 		//? if <26.1 {
 		if (live && a > 0.6f) {
 			ModuleScenes.pop(c);
-			player.render(c, Math.round(mouseU * k), Math.round(mouseV * k), lastDelta);
+			player.render(c, (int) (mouseU * k), (int) (mouseV * k), lastDelta);
 			ModuleScenes.push(c);
 			ModuleScenes.scale(c, k, k);
 		}
@@ -1518,6 +1518,9 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 			Identifier art = net.mintisclient.mintis.client.cosmetics.CapeManager.tileTexture(cape, false);
 			if (art != null && a > 0.5f) {
 				int[] size = net.mintisclient.mintis.client.cosmetics.CapeManager.textureSize(art);
+				if (size == null) {
+					size = new int[] {64, 32};
+				}
 				// the cape's outer face in the standard 64x32 layout
 				c.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, art, Math.round(cx + (cw - 35f) / 2f), Math.round(cy + 8f),
 						size[0] / 64f, size[1] / 32f, 35, 56, Math.round(size[0] * 10 / 64f), Math.round(size[1] * 16 / 32f), size[0], size[1]);
