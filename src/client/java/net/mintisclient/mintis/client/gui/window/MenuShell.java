@@ -62,7 +62,7 @@ public final class MenuShell {
 			out.add(new Entry("addons", "extensions", "Addons", false, p -> net.mintisclient.mintis.client.gui.ModMenuScreen.forView(true)));
 		}
 		out.add(new Entry("mods", "mods", "Mods", false, net.mintisclient.mintis.client.mods.ModConfigs::modList));
-		out.add(new Entry("skins", "skins", "Locker", false, p -> net.mintisclient.mintis.client.gui.CapeEquipScreen.open(p, 1)));
+		out.add(new Entry("skins", "skins", "Cosmetics", false, p -> new net.mintisclient.mintis.client.gui.drawer.MintisDrawerScreen().cosmetics()));
 		if (net.mintisclient.mintis.client.network.MintisServerClient.online()) {
 			out.add(new Entry("friends", "friends", "Friends", false, p -> new net.mintisclient.mintis.client.gui.FriendsScreen(p)));
 		}

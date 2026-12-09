@@ -46,8 +46,8 @@ public final class MintisBadge {
 	// stays centered at any size.
 	public static final int SIZE = 6;
 
-	private static final Identifier LOGO_TEXTURE = Identifier.of("mintis-client", "textures/icon/logo.png");
-	private static final int LOGO_SOURCE_SIZE = 500;
+	private static final Identifier LOGO_TEXTURE = Identifier.of("mintis-client", "textures/icon/logo_128.png");
+	private static final int LOGO_SOURCE_SIZE = 256;
 	// A private-use-area codepoint (U+E050), matched exactly by the
 	// "chars" entry in assets/mintis-client/font/badge.json's bitmap
 	// provider.

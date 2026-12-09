@@ -86,6 +86,14 @@ public final class ThemeScreen extends MintisWindow {
 		}
 		y += 52;
 
+		// Liquid Glass switch
+		boolean liquidOn = GlassPrefs.liquid();
+		MintisDraw.fillRounded(context, x, y, w, 40, 12, 0x14FFFFFF);
+		MenuKit.text(context, this.textRenderer, MenuKit.uiBold("Liquid Glass"), x + 14, y + 8, 0xFFFFFFFF);
+		MenuKit.text(context, this.textRenderer, MenuKit.small("CLEARER PANELS WITH A BRIGHT, SHINY RIM"), x + 14, y + 23, MenuKit.TEXT_3);
+		MenuKit.toggle(context, x + w - 40, y + 12, liquidOn ? 1f : 0f);
+		hits.add(new Hit(x, y, w, 40, () -> GlassPrefs.setLiquid(!GlassPrefs.liquid())));
+		y += 50;
 		y = slider(context, "Glass", "Clear", "Dark", GlassPrefs::glass, GlassPrefs::setGlass, x, y, w, mouseX, mouseY);
 		y = slider(context, "Blur", "Off", "Strong", GlassPrefs::blur, GlassPrefs::setBlur, x, y, w, mouseX, mouseY);
 		y = slider(context, "Corners", "Square", "Round", GlassPrefs::corners, GlassPrefs::setCorners, x, y, w, mouseX, mouseY);

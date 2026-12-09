@@ -70,9 +70,9 @@ public final class CiShots {
 					client.options.hudHidden = false;
 					client.getWindow().setWindowedSize(1280, 720);
 				}
-				case 40 -> client.setScreen(new net.minecraft.client.gui.screen.GameMenuScreen(true));
+				case 40 -> { net.mintisclient.mintis.client.gui.glass.GlassPrefs.setLiquid(true); client.setScreen(new net.minecraft.client.gui.screen.GameMenuScreen(true)); }
 				case 100 -> shot(client, "ci-pause.png");
-				case 105 -> client.setScreen(net.mintisclient.mintis.client.gui.CapeEquipScreen.open(null, 1));
+				case 105 -> client.setScreen(new net.mintisclient.mintis.client.gui.drawer.MintisDrawerScreen().cosmetics());
 				case 170 -> shot(client, "ci-locker.png");
 				case 175 -> client.setScreen(new net.mintisclient.mintis.client.gui.ModMenuScreen());
 				case 240 -> shot(client, "ci-modmenu.png");

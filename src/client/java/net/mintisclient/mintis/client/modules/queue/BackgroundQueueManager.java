@@ -77,7 +77,7 @@ import java.util.function.Consumer;
 public final class BackgroundQueueManager {
 
 	private static final Identifier PROFILE_ICON = Identifier.of("mintis-client", "textures/icon/logo.png");
-	private static final int PROFILE_ICON_SOURCE_SIZE = 500;
+	private static final int PROFILE_ICON_SOURCE_SIZE = 2048;
 	/** Beyond this many buffered world packets a clean hand-off isn't realistic any more (very busy server). */
 	private static final int MAX_BUFFERED_PACKETS = 60_000;
 	private static final int MAX_LOG_LINES = 120;

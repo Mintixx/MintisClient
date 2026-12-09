@@ -216,7 +216,7 @@ public final class TitleScreenTheme {
 	public static final Identifier BIG_FONT = Identifier.of("mintis-client", "big");
 
 	private static final Identifier LOGO_TEXTURE = Identifier.of("mintis-client", "textures/icon/logo.png");
-	private static final int LOGO_SOURCE_SIZE = 500;
+	private static final int LOGO_SOURCE_SIZE = 2048;
 	/** The Mintis brand red, sampled straight from logo.png - the "MINTIS CLIENT" wordmark always uses this, never the active theme's accent color, so it stays recognizable as the Mintis brand regardless of what theme is selected. */
 	private static final int LOGO_RED = 0xFFF24759;
 	/*

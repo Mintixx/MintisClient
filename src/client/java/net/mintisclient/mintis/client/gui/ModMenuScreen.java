@@ -180,7 +180,7 @@ public final class ModMenuScreen extends MintisWindow implements ModuleConfigScr
 		if (hasAddons()) {
 			rail.add(new RailItem("extensions", "Addons", () -> switchView(View.ADDONS), () -> view == View.ADDONS, false));
 		}
-		rail.add(new RailItem("skins", "Locker", () -> this.client.setScreen(CapeEquipScreen.open(this, 1)), () -> false, false));
+		rail.add(new RailItem("skins", "Cosmetics", () -> this.client.setScreen(new net.mintisclient.mintis.client.gui.drawer.MintisDrawerScreen().cosmetics()), () -> false, false));
 		rail.add(new RailItem("friends", "Friends", () -> this.client.setScreen(new FriendsScreen(this)), () -> false, false));
 		rail.add(new RailItem("clips", "Clips & Screenshots", () -> this.client.setScreen(new net.mintisclient.mintis.client.gui.media.MediaScreen(this)),
 				() -> false, false));

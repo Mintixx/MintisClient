@@ -419,7 +419,7 @@ public final class MintisLoadingScreenModule extends AbstractModule {
 			if (logoReady && custom.logo) {
 				float pulse = doneFor < 0 ? 0.94f + 0.06f * (float) Math.sin(System.nanoTime() / 4e8) : 1f;
 				int s = Math.round(size * pulse);
-				context.drawTexture(RenderPipelines.GUI_TEXTURED, LOGO, width / 2 - s / 2, cy - s / 2, 0f, 0f, s, s, 500, 500, 500, 500,
+				context.drawTexture(RenderPipelines.GUI_TEXTURED, LOGO, width / 2 - s / 2, cy - s / 2, 0f, 0f, s, s, 2048, 2048, 2048, 2048,
 						(alpha << 24) | 0xFFFFFF);
 			}
 			int barW = Math.max(120, Math.min(220, width / 4));
