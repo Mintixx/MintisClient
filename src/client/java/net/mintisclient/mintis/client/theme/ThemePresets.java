@@ -7,7 +7,7 @@ import java.util.Map;
 public final class ThemePresets {
 
 	public static final Theme MINTIS_DARK = new Theme(
-			"Mintis Dark", 0xF00A0F0D, 0xE0111A17, 0xFF3EE6A0, 0xFF14A36B, 0xFFFFFFFF, 8, 0.6f, 1.0f, 0.85f);
+			"Mintis Dark", 0xF0101114, 0xE0141518, 0xFFE53935, 0xFFF04A45, 0xFFFFFFFF, 8, 0.6f, 1.0f, 0.85f);
 
 	public static final Theme MIDNIGHT = new Theme(
 			"Midnight", 0xF0000010, 0xE0101025, 0xFF3B5BFF, 0xFF7A5CFF, 0xFFE8E8FF, 6, 0.5f, 1.0f, 0.85f);

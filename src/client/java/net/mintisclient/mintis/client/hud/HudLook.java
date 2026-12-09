@@ -201,7 +201,7 @@ public final class HudLook {
 
 	public static int accent() {
 		HudStyleModule style = style();
-		return style == null ? 0xFF3EE6A0 : style.accent() | 0xFF000000;
+		return style == null ? 0xFFE53935 : style.accent() | 0xFF000000;
 	}
 
 	/**

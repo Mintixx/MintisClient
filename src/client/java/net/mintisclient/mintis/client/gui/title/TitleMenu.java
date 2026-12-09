@@ -1045,9 +1045,9 @@ public final class TitleMenu {
 		deckPlace(widget, x, y, w, h);
 		float hover = MenuKit.hover(widget, widget.active && hovered(mouseX, mouseY, widget));
 		int r = Math.min(10, h / 2);
-		int hoverFill = quit ? 0x4D3EE6A0 : 0x30FFFFFF;
+		int hoverFill = quit ? 0x4DE53935 : 0x30FFFFFF;
 		MintisDraw.fillRounded(context, x, y, w, h, r, MintisAnim.lerpArgb(0x1CFFFFFF, hoverFill, hover));
-		MintisDraw.strokeRounded(context, x, y, w, h, r, MintisAnim.lerpArgb(0x2BFFFFFF, quit ? 0xCC3EE6A0 : 0x66FFFFFF, hover));
+		MintisDraw.strokeRounded(context, x, y, w, h, r, MintisAnim.lerpArgb(0x2BFFFFFF, quit ? 0xCCE53935 : 0x66FFFFFF, hover));
 		String words = widget instanceof HotspotButton ? fallback : widget.getMessage().getString().replace("...", "").replace("…", "").strip();
 		Text label = MenuKit.fit(renderer, deckLabel(words), w - 30);
 		int is = 9;

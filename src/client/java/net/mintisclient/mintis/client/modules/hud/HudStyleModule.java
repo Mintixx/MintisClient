@@ -24,7 +24,7 @@ public final class HudStyleModule extends AbstractModule implements Configurable
 
 	private String font = "Inter";
 	private String background = "None";
-	private int accent = 0xFF3EE6A0;
+	private int accent = 0xFFE53935;
 	private boolean shadow = true;
 	private boolean rounded = true;
 

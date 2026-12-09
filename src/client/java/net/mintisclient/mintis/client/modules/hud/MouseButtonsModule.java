@@ -46,7 +46,7 @@ public final class MouseButtonsModule extends AbstractModule implements HudModul
 	private boolean showCps = true;
 	// Off by default - the plain body box below the two buttons is mostly dead space.
 	private boolean showBodyBox = false;
-	private int pressedColor = 0xFF3EE6A0;
+	private int pressedColor = 0xFFE53935;
 	private static final int DEFAULT_IDLE_COLOR = 0xCC1E1212;
 	private int idleColor = DEFAULT_IDLE_COLOR;
 	private int textColor = 0xFFFFFFFF;

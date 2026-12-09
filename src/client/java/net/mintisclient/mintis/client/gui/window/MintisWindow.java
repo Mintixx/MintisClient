@@ -80,7 +80,8 @@ public abstract class MintisWindow extends Screen {
 			this.applyBlur(context);
 			blurredNow = true;
 		} else {
-			super.renderBackground(context, mouseX, mouseY, delta);
+			net.mintisclient.mintis.client.gui.MenuBackdrop.draw(context, 0, 0, this.width, this.height, true);
+			context.fill(0, 0, this.width, this.height, 0x66000000);
 		}
 	}
 	//?} else if >=26.1 {
@@ -332,7 +333,7 @@ public abstract class MintisWindow extends Screen {
 
 		Theme theme = ThemeManager.active();
 		int alpha = (int) (255 * openProgress);
-		int radius = look.radius >= 0 ? look.radius : look.style.equals("minimal") ? 6 : glassLook() ? Math.round(net.mintisclient.mintis.client.gui.glass.GlassPrefs.radius(14f)) : MintisStyle.RADIUS_WINDOW;
+		int radius = look.radius >= 0 ? look.radius : look.style.equals("minimal") ? 6 : glassLook() ? 8 : MintisStyle.RADIUS_WINDOW;
 		int accentRgb = net.mintisclient.mintis.client.gui.title.MenuKit.accent() & 0xFFFFFF;
 		String style = glassLook() ? "mintis" : look.style;   // glass: one clean edge, no coloured glow
 		switch (style) {
@@ -376,8 +377,8 @@ public abstract class MintisWindow extends Screen {
 			default -> 0xA4;   // frosted glass over the softly blurred game
 		};
 		if (glassLook()) {
-			glass = 0xFF141418;
-			baseAlpha = net.mintisclient.mintis.client.gui.glass.GlassPrefs.tint(0xA4000000) >>> 24;   // Settings > Theme: Glass
+			glass = 0xFF141518;
+			baseAlpha = 0xF0;   // the style guide panel: near opaque dark grey
 		}
 		baseAlpha = Math.round(baseAlpha * (1f - look.clear / 100f * 0.75f));
 		int surface = (glass & 0x00FFFFFF) | (Math.round(baseAlpha * openProgress) << 24);
@@ -399,7 +400,7 @@ public abstract class MintisWindow extends Screen {
 			}
 			holeCorners(context, hole, surface);
 		}
-		if (style.equals("glass")) {
+		if (style.equals("glass") && !glassLook()) {
 			// a soft sheen across the top, like frosted glass catching light
 			context.fillGradient(windowX + 1, windowY + 1, windowX + windowWidth - 1, windowY + Math.min(windowHeight, 90),
 					MintisUi.withAlpha(0xFFFFFFFF, Math.round(0x14 * openProgress)), 0x00FFFFFF);
@@ -420,9 +421,11 @@ public abstract class MintisWindow extends Screen {
 			case "neon" -> (Math.round(0xFF * openProgress) << 24) | MintisAnim.lerpArgb(accentRgb | 0xFF000000, 0xFFFFFFFF, 0.25f) & 0xFFFFFF;
 			default -> MintisUi.withAlpha(0xFFFFFFFF, Math.round(0x26 * openProgress));
 		};
-		MintisDraw.strokeRounded(context, windowX, windowY, windowWidth, windowHeight, radius, edge);
 		if (glassLook()) {
-			// light catching the top edge
+			edge = MintisUi.withAlpha(0xFFFFFFFF, Math.round(0x14 * openProgress));
+		}
+		MintisDraw.strokeRounded(context, windowX, windowY, windowWidth, windowHeight, radius, edge);
+		if (false) {
 			context.fill(windowX + radius, windowY, windowX + windowWidth - radius, windowY + 1, MintisUi.withAlpha(0xFFFFFFFF, Math.round(0x34 * openProgress)));
 		}
 		if (style.equals("neon")) {
