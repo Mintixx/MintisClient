@@ -76,6 +76,7 @@ public final class GlassPrefs {
 					}
 					glass = clamp(o.has("glass") ? o.get("glass").getAsInt() : DEFAULT_GLASS);
 					blur = clamp(o.has("blur") ? o.get("blur").getAsInt() : DEFAULT_BLUR);
+					liquid = o.has("liquid") && o.get("liquid").getAsBoolean();
 					corners = clamp(o.has("corners") ? o.get("corners").getAsInt() : DEFAULT_CORNERS);
 				}
 			}
@@ -95,6 +96,7 @@ public final class GlassPrefs {
 			o.addProperty("glass", glass);
 			o.addProperty("blur", blur);
 			o.addProperty("corners", corners);
+			o.addProperty("liquid", liquid);
 			Files.createDirectories(file().getParent());
 			Files.writeString(file(), o.toString(), StandardCharsets.UTF_8);
 			fileTime = Files.getLastModifiedTime(file()).toMillis();
@@ -118,6 +120,20 @@ public final class GlassPrefs {
 	public static int glass() {
 		load();
 		return glass;
+	}
+
+	private static boolean liquid;
+
+	/** Liquid Glass: clearer, brighter-edged panels with a light sheen and the strongest blur. */
+	public static boolean liquid() {
+		load();
+		return liquid;
+	}
+
+	public static void setLiquid(boolean on) {
+		load();
+		liquid = on;
+		save();
 	}
 
 	public static int blur() {
@@ -160,6 +176,7 @@ public final class GlassPrefs {
 		glass = DEFAULT_GLASS;
 		blur = DEFAULT_BLUR;
 		corners = DEFAULT_CORNERS;
+		liquid = false;
 		save();
 	}
 
@@ -167,13 +184,13 @@ public final class GlassPrefs {
 	public static int tint(int argb) {
 		int base = (argb >>> 24) & 0xFF;
 		float f = glass() / (float) DEFAULT_GLASS;   // 0 = clear ... 100 = nearly solid
-		int a = Math.round(Math.min(250f, base * (0.35f + 0.65f * f)));
+		int a = Math.round(Math.min(250f, base * (0.35f + 0.65f * f) * (liquid ? 0.45f : 1f)));
 		return (a << 24) | (argb & 0xFFFFFF);
 	}
 
 	/** Blur radius for menus ({@code max} at 100 %); 0 turns it off. */
 	public static int blurRadius(int max) {
-		return Math.round(max * blur() / 100f * 1.25f);
+		return Math.round(max * (liquid() ? 140 : blur()) / 100f * 1.25f);
 	}
 
 	/** Corner radius scaled by the corners setting ({@code base} at the default). */

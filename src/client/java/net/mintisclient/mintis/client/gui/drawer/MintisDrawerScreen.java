@@ -1,5 +1,6 @@
 package net.mintisclient.mintis.client.gui.drawer;
 
+import net.mintisclient.mintis.client.gui.CapeEquipScreen;
 import net.mintisclient.mintis.client.gui.MenuBackdrop;
 import net.mintisclient.mintis.client.gui.UiTokens;
 import net.minecraft.client.gl.RenderPipelines;
@@ -1077,6 +1078,7 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 		rect(c, x, y, w, h, r, tint, a);
 		MintisDraw.strokeRounded(c, x, y, w, h, r, 1f, alpha(0x24FFFFFF, a));
 		c.fill(Math.round(x + r), Math.round(y), Math.round(x + w - r), Math.round(y) + 1, alpha(0x30FFFFFF, a));
+		net.mintisclient.mintis.client.gui.glass.LiquidGlass.shine(c, x, y, w, h, r, a);
 	}
 
 	private void renderDrawer(DrawContext c) {
@@ -1092,7 +1094,7 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 			c.fill(0, 0, (int) Math.ceil(W()) + 1, (int) Math.ceil(H()) + 1, alpha(UiTokens.BACKDROP_TINT, e * a));
 		}
 		float rad = 8f;
-		glass(c, x, y, w, h, rad, GLASS_FULL, a * e);
+		glass(c, x, y, w, h, rad, net.mintisclient.mintis.client.gui.glass.GlassPrefs.liquid() ? (GLASS_FULL & 0xFFFFFF) | 0x7A000000 : GLASS_FULL, a * e);
 		glassHit = new Hit(x, y, w, h, () -> {
 		});
 		hits.add(glassHit);   // eats clicks on the glass itself
@@ -1490,13 +1492,22 @@ public final class MintisDrawerScreen extends Screen implements net.mintisclient
 		Text chip = B("Capes");
 		rect(c, gx, top, tw(chip) + 18f, 22f, 4f, ON, a);
 		text(c, chip, gx + 9f, top + 7f, WHITE, a);
-		// wings, hats, auras and emotes are in the locker
-		Text more = B("Wings, hats & more");
-		float mx = gx + tw(chip) + 23f;
-		boolean overMore = live && inside(mx, top, tw(more) + 18f, 22f);
-		rect(c, mx, top, tw(more) + 18f, 22f, 4f, overMore ? UiTokens.CARD_BG_HOVER : UiTokens.INPUT_BG, a);
-		text(c, more, mx + 9f, top + 7f, UiTokens.TEXT_MUTED, a);
-		hit(live, top, 22f, mx, top, tw(more) + 18f, 22f, () -> openEntry("skins"));
+		// the other kinds of cosmetics each open their own editor
+		String[][] kinds = {{"Skin", "0"}, {"Wings", "2"}, {"Auras", "3"}, {"Name", "4"}, {"Emotes", "5"}, {"Kill FX", "6"}, {"Wear", "7"}};
+		float mx = gx + tw(chip) + 18f + 5f;
+		for (String[] kind : kinds) {
+			Text label = B(kind[0]);
+			float kw = tw(label) + 16f;
+			if (mx + kw > gx + gw) {
+				break;
+			}
+			boolean over = live && inside(mx, top, kw, 22f);
+			rect(c, mx, top, kw, 22f, 4f, over ? UiTokens.CARD_BG_HOVER : UiTokens.INPUT_BG, a);
+			text(c, label, mx + 8f, top + 7f, UiTokens.TEXT_MUTED, a);
+			int tab = Integer.parseInt(kind[1]);
+			hit(live, top, 22f, mx, top, kw, 22f, () -> this.client.setScreen(CapeEquipScreen.open(this, tab)));
+			mx += kw + 5f;
+		}
 
 		var capes = new ArrayList<>(net.mintisclient.mintis.client.cosmetics.CapeManager.library().values());
 		String worn = net.mintisclient.mintis.client.cosmetics.CapeManager.equipped().map(d -> d.id()).orElse("");

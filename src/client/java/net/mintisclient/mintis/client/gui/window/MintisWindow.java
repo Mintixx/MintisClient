@@ -378,7 +378,7 @@ public abstract class MintisWindow extends Screen {
 		};
 		if (glassLook()) {
 			glass = 0xFF141518;
-			baseAlpha = 0xF0;   // the style guide panel: near opaque dark grey
+			baseAlpha = net.mintisclient.mintis.client.gui.glass.GlassPrefs.liquid() ? 0x70 : 0xF0;   // style guide panel; Liquid Glass is clearer
 		}
 		baseAlpha = Math.round(baseAlpha * (1f - look.clear / 100f * 0.75f));
 		int surface = (glass & 0x00FFFFFF) | (Math.round(baseAlpha * openProgress) << 24);
@@ -433,6 +433,7 @@ public abstract class MintisWindow extends Screen {
 					(Math.round(0x50 * openProgress) << 24) | accentRgb);
 		}
 
+		net.mintisclient.mintis.client.gui.glass.LiquidGlass.shine(context, windowX, windowY, windowWidth, windowHeight, radius, openProgress);
 		renderHeader(context, mouseX, mouseY, alpha);
 		if (openProgress > 0.4f) {
 			renderHeaderExtras(context, mouseX, mouseY);

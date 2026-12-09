@@ -239,8 +239,14 @@ public final class MenuKit {
 				: px <= 256 ? Identifier.of("mintis-client", "textures/icon/logo_256.png") : LOGO;
 	}
 
+	/** Pixel size of the (square) logo file {@link #logoFor} returned. */
+	public static int logoPx(Identifier id) {
+		String p = id.getPath();
+		return p.endsWith("logo_128.png") ? 256 : p.endsWith("logo_256.png") ? 512 : p.endsWith("logo_gold.png") ? 500 : 2048;
+	}
+
 	public static void logo(DrawContext context, int x, int y, int size) {
-		context.drawTexture(RenderPipelines.GUI_TEXTURED, goldLogo ? LOGO_GOLD : logoFor(size), x, y, 0f, 0f, size, size, 500, 500, 500, 500);
+		context.drawTexture(RenderPipelines.GUI_TEXTURED, goldLogo ? LOGO_GOLD : logoFor(size), x, y, 0f, 0f, size, size, logoPx(goldLogo ? LOGO_GOLD : logoFor(size)), logoPx(goldLogo ? LOGO_GOLD : logoFor(size)), logoPx(goldLogo ? LOGO_GOLD : logoFor(size)), logoPx(goldLogo ? LOGO_GOLD : logoFor(size)));
 	}
 
 	public static void icon(DrawContext context, String key, int x, int y, int size, int color) {
@@ -275,6 +281,7 @@ public final class MenuKit {
 			if (w > ri * 2) {
 				context.fill(x + ri, y, x + w - ri, y + 1, 0x33FFFFFF);
 			}
+			net.mintisclient.mintis.client.gui.glass.LiquidGlass.shine(context, x, y, w, h, r, 1f);
 			return;
 		}
 		MintisDraw.shadow(context, x, y, w, h, radius, 14, 4, 0x55000000);
