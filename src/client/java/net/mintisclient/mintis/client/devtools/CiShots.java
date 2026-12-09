@@ -74,7 +74,7 @@ public final class CiShots {
 				case 100 -> shot(client, "ci-pause.png");
 				case 105 -> client.setScreen(net.mintisclient.mintis.client.gui.CapeEquipScreen.open(null, 1));
 				case 170 -> shot(client, "ci-locker.png");
-				case 175 -> client.setScreen(new net.mintisclient.mintis.client.gui.ModMenuScreen(null));
+				case 175 -> client.setScreen(new net.mintisclient.mintis.client.gui.ModMenuScreen());
 				case 240 -> shot(client, "ci-modmenu.png");
 				case 260 -> client.scheduleStop();
 				default -> {
