@@ -727,7 +727,11 @@ public final class TitleScreenTheme {
 		int x = (screenWidth - totalWidth) / 2;
 		int y = topY;
 
-		context.drawTexture(RenderPipelines.GUI_TEXTURED, LOGO_TEXTURE, x, y, 0f, 0f, logoSize, logoSize, LOGO_SOURCE_SIZE, LOGO_SOURCE_SIZE, LOGO_SOURCE_SIZE, LOGO_SOURCE_SIZE);
+		{
+			Identifier lt = MenuKit.logoFor(logoSize);
+			int ls = MenuKit.logoPx(lt);
+			context.drawTexture(RenderPipelines.GUI_TEXTURED, lt, x, y, 0f, 0f, logoSize, logoSize, ls, ls, ls, ls);
+		}
 
 		context.getMatrices().pushMatrix();
 		context.getMatrices().translate(x + logoSize + 10, y + (logoSize - 8 * scale) / 2f);
@@ -761,7 +765,11 @@ public final class TitleScreenTheme {
 		int totalWidth = logoSize + 10 + titleWidth;
 		int x = (screenWidth - totalWidth) / 2;
 
-		context.drawTexture(RenderPipelines.GUI_TEXTURED, LOGO_TEXTURE, x, y, 0f, 0f, logoSize, logoSize, LOGO_SOURCE_SIZE, LOGO_SOURCE_SIZE, LOGO_SOURCE_SIZE, LOGO_SOURCE_SIZE);
+		{
+			Identifier lt = MenuKit.logoFor(logoSize);
+			int ls = MenuKit.logoPx(lt);
+			context.drawTexture(RenderPipelines.GUI_TEXTURED, lt, x, y, 0f, 0f, logoSize, logoSize, ls, ls, ls, ls);
+		}
 
 		context.getMatrices().pushMatrix();
 		context.getMatrices().translate(x + logoSize + 10, y + (logoSize - 8 * scale) / 2f);
