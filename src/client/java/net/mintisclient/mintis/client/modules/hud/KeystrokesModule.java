@@ -36,7 +36,7 @@ public final class KeystrokesModule extends AbstractModule implements HudModule,
 	private String style = "Glass";
 	private boolean showLabels = true;
 	private boolean showExtendedKeys = true;
-	private static final int DEFAULT_PRESSED = 0xFF3EE6A0;
+	private static final int DEFAULT_PRESSED = 0xFFE53935;
 	private static final int DEFAULT_IDLE = 0x99101010;
 
 	private int pressedColor = DEFAULT_PRESSED;

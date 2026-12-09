@@ -235,8 +235,8 @@ public final class MenuKit {
 	/** The logo file closest above the size it is shown at, so it is never shrunk far (which makes jagged edges). */
 	public static Identifier logoFor(float guiSize) {
 		double px = guiSize * MinecraftClient.getInstance().getWindow().getScaleFactor();
-		return px <= 96 ? Identifier.of("mintis-client", "textures/icon/logo_128.png")
-				: px <= 192 ? Identifier.of("mintis-client", "textures/icon/logo_256.png") : LOGO;
+		return px <= 128 ? Identifier.of("mintis-client", "textures/icon/logo_128.png")
+				: px <= 256 ? Identifier.of("mintis-client", "textures/icon/logo_256.png") : LOGO;
 	}
 
 	public static void logo(DrawContext context, int x, int y, int size) {

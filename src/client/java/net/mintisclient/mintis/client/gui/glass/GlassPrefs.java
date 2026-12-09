@@ -21,7 +21,7 @@ public final class GlassPrefs {
 	public static final int DEFAULT_CORNERS = 60;
 
 	/** The accent presets offered as swatches. */
-	public static final int[] SWATCHES = {0xFF3EE6A0, 0xFFFFFFFF, 0xFFE5373E, 0xFFFF8A3D, 0xFFFFC93D, 0xFF4CD07D, 0xFF3DD6D0, 0xFF4C9AFF, 0xFF7C6BFF,
+	public static final int[] SWATCHES = {0xFFE53935, 0xFFFFFFFF, 0xFF3EE6A0, 0xFFFF8A3D, 0xFFFFC93D, 0xFF4CD07D, 0xFF3DD6D0, 0xFF4C9AFF, 0xFF7C6BFF,
 			0xFFC266FF, 0xFFFF5FA8};
 	public static final String[] SWATCH_NAMES = {"Mint", "White", "Red", "Orange", "Yellow", "Green", "Teal", "Blue", "Indigo", "Purple", "Pink"};
 

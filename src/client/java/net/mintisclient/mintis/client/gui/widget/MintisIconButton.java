@@ -107,7 +107,7 @@ public final class MintisIconButton extends ClickableWidget {
 		if (count > 0) {
 			String text = count > 9 ? "9+" : String.valueOf(count);
 			int bw = Math.max(9, MinecraftClient.getInstance().textRenderer.getWidth(text) + 4);
-			MintisDraw.fillRounded(context, x + w - bw + 3, y - 3, bw, 9, 4, 0xFF3EE6A0);
+			MintisDraw.fillRounded(context, x + w - bw + 3, y - 3, bw, 9, 4, 0xFFE53935);
 			context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, text, x + w - bw + 3 + (bw - MinecraftClient.getInstance().textRenderer.getWidth(text)) / 2,
 					y - 2, 0xFFFFFFFF);
 		}
